@@ -2,7 +2,7 @@
 
 A bilingual (Bulgarian + English) retrieval-augmented assistant for everyday legal questions. A user can ask in ordinary language — “My washing machine broke after 14 months, what can I do?” — and the system is designed to return **rights**, **obligations and deadlines**, **verified citations** (act, article, paragraph/алинея, version), next steps, and an explicit abstention when the loaded texts are not enough.
 
-This repository currently contains **Phase 0 (Foundation)**: project layout, source registry, PostgreSQL/pgvector schema, API contracts, and CI. Ingestion, retrieval, and grounded generation land in later phases.
+This repository currently contains **Phase 1 (Data ingestion)**: CELLAR fetch, structure-aware EU and Bulgarian parsers, versioned provisions, and an idempotent loader. Retrieval and grounded generation land in later phases.
 
 The original Bulgarian design document, including the 26 December 2026 source verification log, is in [`docs/plan-bg-eu-prava-rag.md`](docs/plan-bg-eu-prava-rag.md).
 
@@ -56,7 +56,7 @@ ONLINE: ANSWER
       → abstain or return rights + obligations + deadlines + disclaimer
 ```
 
-Phase 0 implements the boxes that later phases depend on: the source registry, the relational schema, the FastAPI health/sources surface, and the Pydantic answer contract.
+Phase 1 implements the offline indexing path through parsed provisions and cross-references. Chunking, embeddings, and retrieval remain Phase 2.
 
 ### Why this stack
 
@@ -84,13 +84,14 @@ EU regulations are cited directly. EU directives are usually answered from the B
 src/rights_rag/          Application package
   api/                   FastAPI app (`GET /health`, `GET /sources`)
   db/                    SQLAlchemy models for the core schema
+  ingestion/             CELLAR client, EU/BG parsers, loader
   schemas/               Pydantic contracts, including the structured answer
   sources/               YAML registry loader
 data/sources/sources.yml Codified MVP domains and verified sources
 data/raw/                Local snapshots only (gitignored)
 alembic/                 Schema migrations
 docs/                    Design plan
-tests/                   Offline unit tests
+tests/                   Offline unit tests and parser fixtures
 ```
 
 ## Quickstart
@@ -108,12 +109,30 @@ docker compose up -d db
 alembic upgrade head
 
 uvicorn rights_rag.api.app:app --reload
+# or: rights-rag serve
 ```
 
 Then open:
 
 - `GET http://127.0.0.1:8000/health`
 - `GET http://127.0.0.1:8000/sources`
+
+Ingest official texts after the schema is applied:
+
+```bash
+# Inspect parsing without PostgreSQL
+rights-rag ingest --dry-run --jsonl /tmp/rights-rag.jsonl --scope eu
+
+# Load into Postgres
+rights-rag ingest --scope eu
+
+# Bulgarian acts are parsed from local official files only
+mkdir -p data/raw/bg/bg-labour-code
+# copy the IISDA Labour Code PDF into that directory, then:
+rights-rag ingest --scope bg --bg-file bg-labour-code=data/raw/bg/bg-labour-code/labour-code.pdf
+```
+
+CELLAR snapshots are cached under `data/raw/cellar/{celex}/{lang}/` with SHA-256 metadata. Re-running ingest is idempotent when the hash is unchanged. Do not scrape `lex.bg` or `eur-lex.europa.eu`.
 
 Run the same checks CI runs:
 
@@ -140,8 +159,8 @@ A grounded answer without citations is rejected by the schema. An abstention can
 
 | Phase | Outcome |
 | --- | --- |
-| **0 — Foundation** (this change) | Repo layout, Dockerized Postgres/pgvector, schema, source registry, API contracts, CI |
-| **1 — Data** | CELLAR Formex/XHTML ingest, BG PDF/DOCX parsers, versions and references |
+| **0 — Foundation** | Repo layout, Dockerized Postgres/pgvector, schema, source registry, API contracts, CI |
+| **1 — Data** (this change) | CELLAR Formex/XHTML ingest, BG PDF/DOCX parsers, versions and references |
 | **2 — Retrieval** | Structure-aware chunks, bge-m3 embeddings, hybrid + RRF, reranker, first golden set |
 | **3 — Answers** | Query pipeline, structured generation, citation checks, abstention |
 | **4 — UI and tracing** | Bilingual interface, citation display, Langfuse/OpenTelemetry, version refresh |
