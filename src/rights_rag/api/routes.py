@@ -1,4 +1,4 @@
-"""HTTP routes for the Phase 0 foundation API."""
+"""HTTP routes for the rights-rag API."""
 
 from fastapi import APIRouter, HTTPException
 
