@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from rights_rag.constants import MVP_DOMAIN_IDS, DomainId, LanguageCode
 from rights_rag.retrieval.lexical import detect_language
+from rights_rag.schemas.ask import MAX_CONVERSATION_TURNS, ConversationTurn
 
 DomainGuess = DomainId | Literal["out_of_scope"]
 
@@ -95,6 +96,10 @@ DOMAIN_TERMS: dict[DomainId, tuple[str, ...]] = {
         "refund",
         "withdraw",
         "return the",
+        "return a",
+        "return my",
+        "bought",
+        "buy ",
         "warranty",
         "washing machine",
         "headphones",
@@ -365,6 +370,8 @@ class QueryAnalysis(BaseModel):
     explicit_citations: list[ExplicitCitation] = Field(default_factory=list)
     out_of_scope_reason: str | None = None
     needs_clarification: bool = False
+    contextualized_query: str = ""
+    history_turns_used: int = 0
 
     @property
     def clarifying_prompts(self) -> list[str]:
@@ -579,18 +586,113 @@ def detect_clarifying_questions(
     return questions[:2]
 
 
+_FOLLOWUP_ANAPHORA_RE = re.compile(
+    r"\b(it|this|that|they|them|those|го|я|ги|това|този|тази|тези|онзи)\b",
+    re.IGNORECASE,
+)
+_FOLLOWUP_PREFIXES = (
+    "i bought",
+    "i purchased",
+    "купих",
+    "it was",
+    "it is",
+    "беше",
+    "онлайн",
+    "online",
+    "в магазин",
+    "in a shop",
+    "in store",
+    "physical shop",
+    "eu flight",
+    "within the eu",
+)
+
+
+class QueryContextualization(BaseModel):
+    query: str
+    turns_used: int = 0
+    used_history: bool = False
+
+
+def bound_conversation_history(
+    history: Sequence[ConversationTurn] | None,
+) -> list[ConversationTurn]:
+    if not history:
+        return []
+    return list(history)[-MAX_CONVERSATION_TURNS:]
+
+
+def _history_user_texts(history: Sequence[ConversationTurn]) -> list[str]:
+    return [turn.text for turn in history if turn.role == "user" and turn.text.strip()]
+
+
+def looks_like_followup(question: str, history: Sequence[ConversationTurn]) -> bool:
+    """Return True when the latest user message depends on earlier turns."""
+
+    prior_users = _history_user_texts(history)
+    if not prior_users:
+        return False
+    normalized = normalize_question(question)
+    folded = normalized.casefold()
+    words = folded.split()
+    prior_domain, _scores, _reason = classify_domain(prior_users[0])
+    current_domain, _current_scores, _current_reason = classify_domain(normalized)
+    if (
+        prior_domain != "out_of_scope"
+        and current_domain != "out_of_scope"
+        and current_domain != prior_domain
+    ):
+        return False
+    if len(words) <= 16 or len(normalized) <= 110:
+        return True
+    if _FOLLOWUP_ANAPHORA_RE.search(folded):
+        return True
+    if any(folded.startswith(prefix) for prefix in _FOLLOWUP_PREFIXES):
+        return True
+    if current_domain == "out_of_scope" and prior_domain != "out_of_scope":
+        return True
+    return current_domain == prior_domain
+
+
+def contextualize_query(
+    question: str,
+    history: Sequence[ConversationTurn] | None = None,
+) -> QueryContextualization:
+    """Merge prior user intent into a standalone query for short follow-ups."""
+
+    original = normalize_question(question)
+    bounded = bound_conversation_history(history)
+    if not bounded or not looks_like_followup(original, bounded):
+        return QueryContextualization(query=original, turns_used=0, used_history=False)
+
+    parts: list[str] = []
+    seen: set[str] = set()
+    for text in [*_history_user_texts(bounded), original]:
+        cleaned = normalize_question(text)
+        key = cleaned.casefold()
+        if not cleaned or key in seen:
+            continue
+        seen.add(key)
+        parts.append(cleaned)
+    merged = normalize_question(" ".join(parts))
+    return QueryContextualization(query=merged, turns_used=len(bounded), used_history=True)
+
+
 def analyze_query(
     question: str,
     *,
     language: LanguageCode | None = None,
     domain: DomainId | None = None,
     clarifications: Mapping[str, str] | None = None,
+    conversation_history: Sequence[ConversationTurn] | None = None,
 ) -> QueryAnalysis:
     original = question.strip()
     if not original:
         raise ValueError("question must not be blank")
-    normalized = normalize_question(original)
-    detected_language = language or detect_language(normalized)
+    context = contextualize_query(original, conversation_history)
+    working = context.query
+    normalized = normalize_question(working)
+    detected_language = language or detect_language(normalize_question(original) or normalized)
     guessed_domain, scores, reason = classify_domain(normalized, forced_domain=domain)
     rewritten, terms = rewrite_query(normalized, language=detected_language, domain=guessed_domain)
     clarifying = detect_clarifying_questions(
@@ -615,4 +717,6 @@ def analyze_query(
         explicit_citations=extract_explicit_citations(normalized),
         out_of_scope_reason=reason,
         needs_clarification=bool(clarifying),
+        contextualized_query=working,
+        history_turns_used=context.turns_used,
     )
