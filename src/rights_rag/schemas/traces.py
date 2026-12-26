@@ -27,6 +27,7 @@ class TraceRecord(BaseModel):
     numeric_claims_checked: int = 0
     numeric_mismatches_dropped: int = 0
     history_turns_used: int = 0
+    national_reference_count: int = 0
     abstained: bool = False
     clarifying_question_ids: list[str] = Field(default_factory=list)
     latency_ms: dict[str, float] = Field(default_factory=dict)

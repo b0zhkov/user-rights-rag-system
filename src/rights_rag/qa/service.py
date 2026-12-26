@@ -88,6 +88,7 @@ def ask(request: AskRequest) -> AskResponse:
             numeric_mismatches_found=verified.numeric_mismatches_found,
             numeric_mismatches_dropped=verified.numeric_mismatches_dropped,
             history_turns_used=analysis.history_turns_used,
+            national_reference_count=len(verified.answer.national_references),
             contextualized_query=analysis.contextualized_query,
             latency_ms={
                 "query": query_ms,

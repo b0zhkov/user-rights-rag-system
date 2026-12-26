@@ -87,6 +87,7 @@ def record_ask_trace(response: AskResponse) -> TraceRecord:
         numeric_claims_checked=trace.numeric_claims_checked,
         numeric_mismatches_dropped=trace.numeric_mismatches_dropped,
         history_turns_used=trace.history_turns_used,
+        national_reference_count=trace.national_reference_count,
         abstained=response.answer.abstained,
         clarifying_question_ids=list(trace.clarifying_question_ids),
         latency_ms=dict(trace.latency_ms),
