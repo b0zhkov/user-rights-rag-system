@@ -67,11 +67,16 @@ def record_ask_trace(response: AskResponse) -> TraceRecord:
     """Store anonymized metadata from a completed /ask call."""
 
     trace = response.trace
+    rewritten_preview = (
+        "[contextualized]"
+        if trace.history_turns_used
+        else sanitize_trace_text(trace.rewritten_query)
+    )
     record = TraceRecord(
         id=uuid.uuid4().hex[:12],
         recorded_at=datetime.now(UTC),
         question_preview=sanitize_trace_text(response.question),
-        rewritten_query_preview=sanitize_trace_text(trace.rewritten_query),
+        rewritten_query_preview=rewritten_preview,
         language=trace.language,
         domain=trace.domain,
         retrieval_mode=trace.retrieval_mode,
@@ -79,6 +84,9 @@ def record_ask_trace(response: AskResponse) -> TraceRecord:
         retrieved_citation_count=trace.retrieved_citation_count,
         verified_citation_count=trace.verified_citation_count,
         fabricated_removed=trace.fabricated_removed,
+        numeric_claims_checked=trace.numeric_claims_checked,
+        numeric_mismatches_dropped=trace.numeric_mismatches_dropped,
+        history_turns_used=trace.history_turns_used,
         abstained=response.answer.abstained,
         clarifying_question_ids=list(trace.clarifying_question_ids),
         latency_ms=dict(trace.latency_ms),

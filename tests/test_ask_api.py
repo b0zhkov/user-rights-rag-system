@@ -35,6 +35,9 @@ def test_ask_endpoint_returns_verified_structured_answer(client: TestClient) -> 
     assert trace["verified_citation_count"] <= trace["retrieved_citation_count"]
     assert "generation" in trace["latency_ms"]
     assert "verification" in trace["latency_ms"]
+    assert "numeric_claims_checked" in trace
+    assert "numeric_mismatches_dropped" in trace
+    assert trace["history_turns_used"] == 0
 
 
 def test_ask_endpoint_asks_clarifying_question_when_channel_missing(client: TestClient) -> None:
