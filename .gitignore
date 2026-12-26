@@ -62,9 +62,9 @@ data/raw/**
 !data/raw/.gitkeep
 data/snapshots/
 data/downloads/
-*.zip
-*.xhtml
-*.formex
+data/**/*.zip
+data/**/*.xhtml
+data/**/*.formex
 
 # Logs and tracing dumps
 logs/
