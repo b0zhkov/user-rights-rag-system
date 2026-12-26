@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 
 from rights_rag.config import get_settings
-from rights_rag.qa.generator import generate_answer
+from rights_rag.qa.generator import build_abstention_answer, generate_answer
 from rights_rag.qa.query_pipeline import analyze_query
 from rights_rag.qa.verifier import verify_answer
 from rights_rag.retrieval.models import SearchQuery
@@ -51,11 +51,15 @@ def ask(request: AskRequest) -> AskResponse:
     retrieval_ms = _elapsed_ms(retrieval_started)
 
     generation_started = time.perf_counter()
-    draft, generator_mode = generate_answer(
-        analysis,
-        hits,
-        force_extractive=request.force_extractive,
-    )
+    if analysis.explicit_citations and not _explicit_citations_found(hits, analysis):
+        draft = build_abstention_answer(analysis, reason="requested_article_not_found")
+        generator_mode = "extractive"
+    else:
+        draft, generator_mode = generate_answer(
+            analysis,
+            hits,
+            force_extractive=request.force_extractive,
+        )
     generation_ms = _elapsed_ms(generation_started)
 
     verification_started = time.perf_counter()
@@ -99,6 +103,18 @@ def ask(request: AskRequest) -> AskResponse:
             for item in analysis.clarifying_questions
         ],
     )
+
+
+def _explicit_citations_found(hits, analysis) -> bool:
+    for item in analysis.explicit_citations:
+        matched = any(
+            hit.chunk.article == item.article
+            and (item.document_slug is None or item.document_slug == hit.chunk.document_slug)
+            for hit in hits
+        )
+        if not matched:
+            return False
+    return True
 
 
 def _prefer_explicit_citations(hits, analysis):

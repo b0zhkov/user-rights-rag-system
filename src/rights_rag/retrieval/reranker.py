@@ -1,17 +1,34 @@
 """Cross-encoder reranker providers.
 
 Production uses BAAI/bge-reranker-v2-m3 through a lazy optional import.
-Tests and CPU demos use a deterministic lexical overlap reranker.
+Tests and CPU demos use a deterministic lexical overlap reranker that
+combines stemmed coverage, phrase overlap, and article-number matches.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Protocol
 
-from rights_rag.retrieval.lexical import detect_language, lexical_tokens
+from rights_rag.retrieval.lexical import detect_language, lexical_tokens, tokenize
 
 DEFAULT_RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
+
+_ARTICLE_QUERY_RE = re.compile(
+    r"(?:чл\.?|член|article|art\.?)\s*(\d+[a-zа-я]?)",
+    re.IGNORECASE,
+)
+_ARTICLE_PASSAGE_RE = re.compile(
+    r"(?:чл\.?|член|article|art\.?)\s*(\d+[a-zа-я]?)",
+    re.IGNORECASE,
+)
+
+# Coverage (query-token recall) is the main signal. Precision/F1 over-weights
+# short passages and colloquial queries that share only a few surface tokens.
+COVERAGE_WEIGHT = 0.62
+PHRASE_WEIGHT = 0.23
+ARTICLE_WEIGHT = 0.15
 
 
 class RerankerProvider(Protocol):
@@ -30,34 +47,86 @@ class RerankerProvider(Protocol):
     ) -> list[tuple[int, float]]: ...
 
 
+def query_article_numbers(text: str) -> set[str]:
+    """Return article numbers explicitly named in a query or passage."""
+
+    return {match.group(1) for match in _ARTICLE_QUERY_RE.finditer(text)}
+
+
+def stemmed_query_tokens(query: str) -> list[str]:
+    """Stem the query in its language and the other MVP language."""
+
+    language = detect_language(query)
+    other = "bg" if language == "en" else "en"
+    tokens = [
+        *lexical_tokens(query, language),
+        *lexical_tokens(query, other),
+    ]
+    if not tokens:
+        tokens = tokenize(query)
+    return list(dict.fromkeys(token for token in tokens if token))
+
+
+def _passage_tokens(passage: str, query_language: str) -> list[str]:
+    passage_language = detect_language(passage)
+    tokens = [
+        *lexical_tokens(passage, passage_language),
+        *lexical_tokens(passage, query_language),
+    ]
+    other = "bg" if query_language == "en" else "en"
+    tokens.extend(lexical_tokens(passage, other))
+    return list(dict.fromkeys(token for token in tokens if token))
+
+
+def _phrase_overlap(query_tokens: Sequence[str], passage_tokens: Sequence[str]) -> float:
+    if len(query_tokens) < 2 or len(passage_tokens) < 2:
+        return 0.0
+    query_bigrams = {
+        (query_tokens[index], query_tokens[index + 1]) for index in range(len(query_tokens) - 1)
+    }
+    passage_bigrams = {
+        (passage_tokens[index], passage_tokens[index + 1])
+        for index in range(len(passage_tokens) - 1)
+    }
+    if not query_bigrams:
+        return 0.0
+    return len(query_bigrams & passage_bigrams) / len(query_bigrams)
+
+
+def _article_match(query: str, passage: str) -> float:
+    wanted = query_article_numbers(query)
+    if not wanted:
+        return 0.0
+    found = {match.group(1) for match in _ARTICLE_PASSAGE_RE.finditer(passage)}
+    return 1.0 if wanted & found else 0.0
+
+
+def lexical_feature_score(query: str, passage: str) -> float:
+    """Score one query-passage pair with stemmed coverage, phrases, and articles."""
+
+    query_tokens = stemmed_query_tokens(query)
+    language = detect_language(query)
+    passage_token_list = _passage_tokens(passage, language)
+    if not query_tokens or not passage_token_list:
+        coverage = 0.0
+        phrase = 0.0
+    else:
+        query_set = set(query_tokens)
+        passage_set = set(passage_token_list)
+        coverage = len(query_set & passage_set) / len(query_set)
+        phrase = _phrase_overlap(query_tokens, passage_token_list)
+    article = _article_match(query, passage)
+    return COVERAGE_WEIGHT * coverage + PHRASE_WEIGHT * phrase + ARTICLE_WEIGHT * article
+
+
 class LexicalOverlapReranker:
-    """Fast deterministic reranker based on stemmed token overlap."""
+    """Fast deterministic reranker based on stemmed coverage and legal cues."""
 
     def __init__(self, *, model_name: str = "lexical-overlap-offline") -> None:
         self.model_name = model_name
 
     def score(self, query: str, passages: Sequence[str]) -> list[float]:
-        language = detect_language(query)
-        query_tokens = set(lexical_tokens(query, language))
-        if not query_tokens:
-            query_tokens = set(lexical_tokens(query, "en")) | set(lexical_tokens(query, "bg"))
-        scores: list[float] = []
-        for passage in passages:
-            passage_language = detect_language(passage)
-            passage_tokens = set(lexical_tokens(passage, passage_language))
-            if language != passage_language:
-                passage_tokens |= set(lexical_tokens(passage, language))
-            if not query_tokens or not passage_tokens:
-                scores.append(0.0)
-                continue
-            overlap = query_tokens & passage_tokens
-            precision = len(overlap) / len(passage_tokens)
-            recall = len(overlap) / len(query_tokens)
-            if precision + recall == 0:
-                scores.append(0.0)
-            else:
-                scores.append(2 * precision * recall / (precision + recall))
-        return scores
+        return [lexical_feature_score(query, passage) for passage in passages]
 
     def rerank(
         self,

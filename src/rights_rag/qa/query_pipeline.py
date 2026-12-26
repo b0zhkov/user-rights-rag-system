@@ -64,6 +64,13 @@ OUT_OF_SCOPE_TERMS: tuple[str, ...] = (
     "united states law",
     "california law",
     "american law",
+    "traffic fine",
+    "speeding ticket",
+    "parking ticket",
+    "глоба за",
+    "пътна глоба",
+    "превишена скорост",
+    "фиш за",
 )
 
 DOMAIN_TERMS: dict[DomainId, tuple[str, ...]] = {
@@ -200,6 +207,24 @@ REWRITE_RULES: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
         ("възстановяване на плащания", "задължения на търговеца", "reimburse"),
     ),
     (
+        (
+            "плаща връщането",
+            "разходи за връщане",
+            "cost of returning",
+            "pays to send",
+            "send the goods back",
+        ),
+        (
+            "преки разходи за връщане",
+            "задължения на потребителя",
+            "direct cost of returning the goods",
+        ),
+    ),
+    (
+        ("отговори на искане", "answer a gdpr", "answer a request", "срок за отговор"),
+        ("един месец", "within one month", "Articles 15 to 22"),
+    ),
+    (
         ("отмениха", "отменен", "cancelled", "canceled", "cancellation"),
         ("отмяна на полет", "обезщетение", "помощ", "cancellation of a flight"),
     ),
@@ -300,6 +325,11 @@ AIR_SCOPE_FACTS = (
     "вътрешен",
     "intra-eu",
     "within the eu",
+    "в рамките на ес",
+    "рамките на ес",
+    "на ес",
+    "eu flight",
+    "eu carrier",
 )
 LABOUR_DISMISSAL_TRIGGERS = (
     "уволн",
