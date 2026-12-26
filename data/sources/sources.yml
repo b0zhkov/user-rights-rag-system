@@ -1,0 +1,473 @@
+schema_version: 1
+verified_at: "2026-12-26"
+
+cellar:
+  rest_base: "http://publications.europa.eu/resource/celex"
+  sparql_endpoint: "https://publications.europa.eu/webapi/rdf/sparql"
+  accept_formex: "application/zip;mtype=fmx4"
+  accept_xhtml: "application/xhtml+xml"
+  accept_html: "text/html"
+  language_headers:
+    bg: bul
+    en: eng
+  fallback_formats:
+    - "application/zip;mtype=fmx4"
+    - "application/xhtml+xml"
+    - "text/html"
+
+domains:
+  - id: consumer
+    name_en: Consumer rights and complaints
+    name_bg: Потребителски права и рекламации
+    summary_en: >
+      Everyday purchase, withdrawal, and lack-of-conformity questions.
+      Directives are transposed into Bulgarian law, so answers cite the
+      national provision first and may add the EU article as context.
+    example_questions_en:
+      - I bought headphones online and want to return them after 10 days.
+      - My washing machine broke after 14 months. What can I do?
+    example_questions_bg:
+      - Купих си слушалки онлайн и искам да ги върна след 10 дни.
+      - Счупи ми се пералнята след 14 месеца, какво да правя?
+    eu_document_ids:
+      - eu-dir-2011-83
+      - eu-dir-2019-771
+    bg_document_ids:
+      - bg-zzp
+      - bg-digital-content-sale
+    competent_authorities:
+      - Commission for Consumer Protection (KZP / КЗП)
+
+  - id: air_passenger
+    name_en: Air passenger rights
+    name_bg: Права на пътниците във въздушния транспорт
+    summary_en: >
+      Regulation (EC) No 261/2004 applies directly. Cite the regulation for
+      compensation, care, and rerouting. Cite Bulgarian aviation law only
+      where it designates authorities or supplements procedure.
+    example_questions_en:
+      - My flight from Sofia was cancelled. Am I entitled to compensation?
+    example_questions_bg:
+      - Отмениха ми полета от София. Имам ли право на обезщетение?
+    eu_document_ids:
+      - eu-reg-261-2004
+    bg_document_ids:
+      - bg-civil-aviation
+    competent_authorities:
+      - Directorate General Civil Aviation Administration (DG CAA / ГД ГВА)
+
+  - id: personal_data
+    name_en: Personal data protection
+    name_bg: Защита на личните данни
+    summary_en: >
+      GDPR applies directly. The Bulgarian Personal Data Protection Act
+      covers national specifics and supervision by the CPDP.
+    example_questions_en:
+      - A company is using my data without consent. What are my rights?
+    example_questions_bg:
+      - Фирма ползва данните ми без съгласие. Какви права имам?
+    eu_document_ids:
+      - eu-reg-gdpr
+    bg_document_ids:
+      - bg-zzld
+    competent_authorities:
+      - Commission for Personal Data Protection (CPDP / КЗЛД)
+
+  - id: labour
+    name_en: Basic labour rights
+    name_bg: Основни трудови права
+    summary_en: >
+      Everyday questions on leave, notice, and dismissal under the Bulgarian
+      Labour Code. EU working-time directives are out of MVP scope.
+    example_questions_en:
+      - How many days of paid annual leave am I entitled to?
+    example_questions_bg:
+      - Колко дни платен годишен отпуск имам?
+    eu_document_ids: []
+    bg_document_ids:
+      - bg-labour-code
+    competent_authorities:
+      - General Labour Inspectorate (GLI / Главна инспекция по труда)
+
+documents:
+  - id: eu-reg-gdpr
+    jurisdiction: EU
+    document_type: regulation
+    title_en: Regulation (EU) 2016/679 (General Data Protection Regulation)
+    title_bg: Регламент (ЕС) 2016/679 (Общ регламент относно защитата на данните)
+    domains: [personal_data]
+    celex: "32016R0679"
+    languages: [bg, en]
+    source_ids: [cellar-rest, cellar-sparql]
+    versions:
+      - version_label: "32016R0679"
+        celex: "32016R0679"
+        valid_from: "2016-05-04"
+        in_force: false
+        notes: Original Official Journal text.
+      - version_label: "02016R0679-20160504"
+        celex: "02016R0679-20160504"
+        valid_from: "2016-05-04"
+        in_force: true
+        notes: >
+          Consolidated version including the corrigendum published in OJ L 127,
+          23.5.2018. Consolidated EU texts are informational and have no legal force;
+          answers must cite the version label.
+    notes: Directly applicable regulation. Prefer CELLAR Formex, then XHTML, then HTML.
+
+  - id: eu-reg-261-2004
+    jurisdiction: EU
+    document_type: regulation
+    title_en: Regulation (EC) No 261/2004 on air passenger rights
+    title_bg: Регламент (ЕО) № 261/2004 относно правата на пътниците във въздушния транспорт
+    domains: [air_passenger]
+    celex: "32004R0261"
+    languages: [bg, en]
+    source_ids: [cellar-rest, cellar-sparql]
+    versions:
+      - version_label: "32004R0261"
+        celex: "32004R0261"
+        valid_from: "2005-02-17"
+        in_force: false
+        notes: >
+          Original act. CELLAR XHTML for EN returned 404 on 2026-12-26;
+          Accept text/html returned 200. Pipeline must try fallback formats.
+      - version_label: "02004R0261-20050217"
+        celex: "02004R0261-20050217"
+        valid_from: "2005-02-17"
+        in_force: true
+        notes: Currently applicable consolidated version. EN XHTML was missing on 2026-12-26.
+      - version_label: "02004R0261-20271023"
+        celex: "02004R0261-20271023"
+        valid_from: "2027-10-23"
+        applies_from: "2027-10-23"
+        in_force: false
+        notes: >
+          Future consolidated version incorporating Regulation (EU) 2026/2202
+          of 16 September 2026 (OJ 2 October 2026). Article text of 2026/2202
+          states that it applies from 23 October 2027. Store this version, but
+          do not present it as in force before that date. Warn users about the
+          upcoming change.
+    notes: >
+      Amended by Regulation (EU) 2026/2202 (CELEX 32026R2202). As of 2026-12-26
+      the 2027 consolidated version exists in CELLAR but is not yet applicable.
+
+  - id: eu-dir-2011-83
+    jurisdiction: EU
+    document_type: directive
+    title_en: Directive 2011/83/EU on consumer rights
+    title_bg: Директива 2011/83/ЕС относно правата на потребителите
+    domains: [consumer]
+    celex: "32011L0083"
+    languages: [bg, en]
+    source_ids: [cellar-rest, cellar-sparql]
+    versions:
+      - version_label: "32011L0083"
+        celex: "32011L0083"
+        valid_from: "2011-11-22"
+        in_force: false
+        notes: Original 2011 text is outdated for answering current questions.
+      - version_label: "02011L0083-20260927"
+        celex: "02011L0083-20260927"
+        valid_from: "2026-09-27"
+        in_force: true
+        notes: >
+          Consolidated version of 27.09.2026, amended by Directives 2015/2302,
+          2019/2161, 2023/2673 and 2024/825.
+    notes: Directive. Citizens usually rely on the Bulgarian transposing act.
+
+  - id: eu-dir-2019-771
+    jurisdiction: EU
+    document_type: directive
+    title_en: Directive (EU) 2019/771 on contracts for the sale of goods
+    title_bg: Директива (ЕС) 2019/771 относно договорите за продажба на стоки
+    domains: [consumer]
+    celex: "32019L0771"
+    languages: [bg, en]
+    source_ids: [cellar-rest, cellar-sparql]
+    versions:
+      - version_label: "32019L0771"
+        celex: "32019L0771"
+        valid_from: "2019-05-22"
+        in_force: false
+        notes: Original act. EN XHTML for 02019L0771-20190522 returned 404 on 2026-12-26.
+      - version_label: "02019L0771-20260731"
+        celex: "02019L0771-20260731"
+        valid_from: "2026-07-31"
+        in_force: true
+        notes: >
+          Consolidated version of 31.07.2026, amended by Directive (EU) 2024/1799
+          (right to repair).
+    notes: Directive. Prefer the Bulgarian transposing provisions in answers.
+
+  - id: eu-reg-2026-2202
+    jurisdiction: EU
+    document_type: regulation
+    title_en: Regulation (EU) 2026/2202 amending Regulation (EC) No 261/2004
+    title_bg: Регламент (ЕС) 2026/2202 за изменение на Регламент (ЕО) № 261/2004
+    domains: [air_passenger]
+    celex: "32026R2202"
+    languages: [bg, en]
+    source_ids: [cellar-rest]
+    versions:
+      - version_label: "32026R2202"
+        celex: "32026R2202"
+        valid_from: "2026-10-02"
+        applies_from: "2027-10-23"
+        in_force: false
+        notes: Amending regulation. Applies from 23 October 2027.
+    notes: Tracked so the system can warn about the forthcoming 261/2004 change.
+
+  - id: bg-zzp
+    jurisdiction: BG
+    document_type: law
+    title_en: Consumer Protection Act
+    title_bg: Закон за защита на потребителите (ЗЗП)
+    domains: [consumer]
+    languages: [bg]
+    source_ids: [kzp-laws, dv-parliament, lex-bg-manual]
+    notes: >
+      No consolidated ZZP file was found on kzp.bg during the 2026-12-26 check.
+      Use official publications and the State Gazette; lex.bg is manual verification only.
+      Last amendment noted on lex.bg during the check: DV No. 87 of 24.09.2026.
+
+  - id: bg-digital-content-sale
+    jurisdiction: BG
+    document_type: law
+    title_en: Act on the Provision of Digital Content and Digital Services and on the Sale of Goods
+    title_bg: Закон за предоставяне на цифрово съдържание и цифрови услуги и за продажба на стоки
+    domains: [consumer]
+    languages: [bg]
+    source_ids: [kzp-laws, dv-parliament]
+    notes: KZP published a DOCX; last amendment noted as DV No. 55 of 2026.
+
+  - id: bg-zzld
+    jurisdiction: BG
+    document_type: law
+    title_en: Personal Data Protection Act
+    title_bg: Закон за защита на личните данни (ЗЗЛД)
+    domains: [personal_data]
+    languages: [bg]
+    source_ids: [cpdp-guidance, dv-parliament, lex-bg-manual]
+    notes: >
+      CPDP site is institutional guidance; a consolidated downloadable Personal Data Protection Act
+      was not confirmed on 2026-12-26. Last amendment noted on lex.bg:
+      DV No. 69 of 31.07.2026.
+
+  - id: bg-labour-code
+    jurisdiction: BG
+    document_type: code
+    title_en: Labour Code
+    title_bg: Кодекс на труда (КТ)
+    domains: [labour]
+    languages: [bg]
+    source_ids: [iisda-labour-code, gli-labour-code, dv-parliament, lex-bg-manual]
+    notes: >
+      Prefer the IISDA PDF (current through DV No. 99 of 30.10.2026 as of the
+      2026-12-26 check). The GLI PDF was older (DV No. 51 of 05.06.2026).
+
+  - id: bg-civil-aviation
+    jurisdiction: BG
+    document_type: law
+    title_en: Civil Aviation Act
+    title_bg: Закон за гражданското въздухоплаване (ЗГВ)
+    domains: [air_passenger]
+    languages: [bg]
+    source_ids: [dv-parliament, lex-bg-manual]
+    notes: Cite only where it designates authorities or supplements Regulation 261/2004.
+
+sources:
+  - id: cellar-rest
+    name: Publications Office CELLAR REST API
+    jurisdiction: EU
+    role: consolidated_text
+    fetch_method: cellar_rest
+    homepage: "https://op.europa.eu/en/web/cellar"
+    urls:
+      rest_template: "http://publications.europa.eu/resource/celex/{celex}"
+      gdpr: "http://publications.europa.eu/resource/celex/32016R0679"
+      gdpr_consolidated: "http://publications.europa.eu/resource/celex/02016R0679-20160504"
+      air_passenger: "http://publications.europa.eu/resource/celex/32004R0261"
+      air_passenger_in_force: "http://publications.europa.eu/resource/celex/02004R0261-20050217"
+      air_passenger_future: "http://publications.europa.eu/resource/celex/02004R0261-20271023"
+      air_passenger_amendment: "http://publications.europa.eu/resource/celex/32026R2202"
+      consumer_rights_directive: "http://publications.europa.eu/resource/celex/32011L0083"
+      consumer_rights_consolidated: "http://publications.europa.eu/resource/celex/02011L0083-20260927"
+      sale_of_goods_directive: "http://publications.europa.eu/resource/celex/32019L0771"
+      sale_of_goods_consolidated: "http://publications.europa.eu/resource/celex/02019L0771-20260731"
+    languages: [bg, en]
+    document_ids:
+      - eu-reg-gdpr
+      - eu-reg-261-2004
+      - eu-reg-2026-2202
+      - eu-dir-2011-83
+      - eu-dir-2019-771
+    compliance:
+      robots_txt: >
+        CELLAR REST is a documented Publications Office machine interface and
+        worked without registration on 2026-12-26. Do not scrape eur-lex.europa.eu
+        HTML: consolidated CELEX pages returned a bot challenge
+        (HTTP 202, x-amzn-waf-action: challenge).
+      licensing: >
+        EU legal acts may be reused. Consolidated texts are informational and
+        must be cited with their version label. Keep retrieved files with
+        checksum, language, and retrieval timestamp.
+      automated_fetch_allowed: true
+      notes: >
+        Request BG and EN with Accept-Language bul/eng. Prefer Formex ZIP,
+        then XHTML, then HTML. Some older EN XHTML streams returned 404.
+
+  - id: cellar-sparql
+    name: Publications Office CELLAR SPARQL endpoint
+    jurisdiction: EU
+    role: amendment_monitor
+    fetch_method: cellar_sparql
+    homepage: "https://publications.europa.eu/webapi/rdf/sparql"
+    urls:
+      endpoint: "https://publications.europa.eu/webapi/rdf/sparql"
+    languages: [bg, en]
+    document_ids:
+      - eu-reg-gdpr
+      - eu-reg-261-2004
+      - eu-dir-2011-83
+      - eu-dir-2019-771
+    compliance:
+      robots_txt: Public SPARQL endpoint; HTTP 200 on 2026-12-26.
+      licensing: Metadata about EU acts; reuse is permitted with attribution of the source.
+      automated_fetch_allowed: true
+      notes: Use weekly to discover new consolidated CELEX versions by prefix.
+
+  - id: iisda-labour-code
+    name: Administrative Register (IISDA) Labour Code PDF
+    jurisdiction: BG
+    role: primary_text
+    fetch_method: manual_download
+    homepage: "https://iisda.government.bg"
+    urls:
+      page: "https://iisda.government.bg/regulatory/704"
+      pdf: "https://iisda.government.bg/regulatory_file/704_4867"
+    languages: [bg]
+    document_ids: [bg-labour-code]
+    compliance:
+      robots_txt: >
+        Official government publication. Phase 0 catalogues the URL only;
+        any later automated download must re-check robots.txt and site terms
+        and remain polite (low rate, identified user agent).
+      licensing: >
+        Statutory texts are not subject to copyright under Article 4(1) of the
+        Bulgarian Copyright and Neighbouring Rights Act. The PDF footer attributes
+        the compilation to Ciela; store the original file, date, and SHA-256,
+        and link to the official source in a public demo rather than republishing
+        the whole code.
+      automated_fetch_allowed: false
+      notes: >
+        HTTP 200 on 2026-12-26; 178-page PDF created 02.11.2026; last reflected
+        amendment DV No. 99 of 30.10.2026. TLS certificate validated normally.
+
+  - id: gli-labour-code
+    name: General Labour Inspectorate Labour Code PDF
+    jurisdiction: BG
+    role: primary_text
+    fetch_method: manual_download
+    homepage: "https://gli.government.bg"
+    urls:
+      pdf: "https://gli.government.bg/upload/docs/Norms_1594373121_132.pdf"
+    languages: [bg]
+    document_ids: [bg-labour-code]
+    compliance:
+      robots_txt: Official inspectorate publication. Catalogue only in Phase 0.
+      licensing: >
+        Same statutory-text rule as other official copies. Prefer IISDA when
+        versions diverge because the GLI file was older on 2026-12-26.
+      automated_fetch_allowed: false
+      notes: >
+        HTTP 200; 206-page PDF created 05.06.2026; last reflected amendment
+        DV No. 51 of 05.06.2026. Server did not send a complete TLS chain.
+
+  - id: kzp-laws
+    name: Commission for Consumer Protection laws and regulations
+    jurisdiction: BG
+    role: primary_text
+    fetch_method: manual_download
+    homepage: "https://www.kzp.bg"
+    urls:
+      laws: "https://www.kzp.bg"
+    languages: [bg]
+    document_ids: [bg-zzp, bg-digital-content-sale]
+    compliance:
+      robots_txt: Official consumer-protection authority site. Catalogue only in Phase 0.
+      licensing: >
+        Official publication of statutory texts. Keep original DOCX/PDF with
+        retrieval date and checksum.
+      automated_fetch_allowed: false
+      notes: >
+        HTTP 200 on 2026-12-26. DOCX found for the digital-content and sale-of-goods
+        act. The Consumer Protection Act itself was not found among the reviewed files.
+
+  - id: dv-parliament
+    name: State Gazette (Darhaven vestnik)
+    jurisdiction: BG
+    role: amendment_monitor
+    fetch_method: monitor_only
+    homepage: "https://dv.parliament.bg"
+    urls:
+      home: "https://dv.parliament.bg"
+    languages: [bg]
+    document_ids:
+      - bg-zzp
+      - bg-digital-content-sale
+      - bg-zzld
+      - bg-labour-code
+      - bg-civil-aviation
+    compliance:
+      robots_txt: Official promulgation source. Use to detect new issues, not as a consolidated corpus.
+      licensing: Authentic promulgation texts. Store issue references, not a scraped full archive.
+      automated_fetch_allowed: false
+      notes: HTTP 200 after redirect to /DVWeb/index.faces. Latest issue on check date was No. 116 of 23.12.2026.
+
+  - id: cpdp-guidance
+    name: Commission for Personal Data Protection
+    jurisdiction: BG
+    role: institutional_guidance
+    fetch_method: monitor_only
+    homepage: "https://www.cpdp.bg"
+    urls:
+      home: "https://www.cpdp.bg"
+    languages: [bg]
+    document_ids: [bg-zzld]
+    compliance:
+      robots_txt: Institutional site. Catalogue only; TLS chain was incomplete on 2026-12-26.
+      licensing: Guidance and contacts for referral, not a substitute for the official statutory text.
+      automated_fetch_allowed: false
+      notes: Use for competent-authority routing. Do not treat as the consolidated Personal Data Protection Act source until a file is confirmed.
+
+  - id: lex-bg-manual
+    name: lex.bg (manual verification only)
+    jurisdiction: BG
+    role: manual_verification
+    fetch_method: manual_verification_only
+    homepage: "https://lex.bg"
+    urls:
+      zzp: "https://lex.bg/laws/ldoc/2135513678"
+      zzld: "https://lex.bg/laws/ldoc/2135426048"
+      labour_code: "https://lex.bg/laws/ldoc/1594373121"
+      civil_aviation: "https://lex.bg/laws/ldoc/-19874815"
+      robots: "https://lex.bg/robots.txt"
+    languages: [bg]
+    document_ids:
+      - bg-zzp
+      - bg-zzld
+      - bg-labour-code
+      - bg-civil-aviation
+    compliance:
+      robots_txt: >
+        As of 2026-12-26, https://lex.bg/robots.txt disallows all robots except
+        listed search engines (`User-agent: *` / `Disallow: /`).
+      licensing: >
+        Terms of use restrict the service to personal, non-commercial use and
+        limit copying. The added editorial structure of a private legal database
+        is not the same as the public-domain statutory text.
+      automated_fetch_allowed: false
+      notes: >
+        Convenient for a human to check parser output. Do not configure
+        automated scraping, crawling, or bulk download of lex.bg.
