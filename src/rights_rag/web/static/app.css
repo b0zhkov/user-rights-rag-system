@@ -218,8 +218,37 @@ textarea {
 .form-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 12px;
+}
+
+.thread {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.thread[hidden] {
+  display: none;
+}
+
+.thread-turn {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: white;
+}
+
+.thread-turn.assistant {
+  background: #f7f1e6;
+}
+
+.thread-turn strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--teal);
+  font-size: 0.82rem;
 }
 
 .answer-head {
