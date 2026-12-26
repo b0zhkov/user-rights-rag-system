@@ -51,10 +51,8 @@ def load_default_retriever() -> HybridRetriever:
             reranker_provider=settings.reranker_provider,
             allow_real_models=settings.allow_real_models,
         )
-    eval_corpus = (
-        Path(__file__).resolve().parents[3] / "eval" / "corpus" / "mvp_retrieval_corpus.jsonl"
-    )
-    if eval_corpus.is_file():
+    eval_corpus = _find_eval_corpus()
+    if eval_corpus is not None:
         documents = load_parsed_jsonl(eval_corpus)
         return build_retriever(
             documents,
@@ -121,6 +119,21 @@ def _hit_response(hit: SearchHit) -> SearchHitResponse:
         domains=list(chunk.domains),
         source_url=chunk.source_url,
     )
+
+
+def _find_eval_corpus() -> Path | None:
+    """Locate the bundled offline corpus from a checkout, Docker image, or cwd."""
+
+    here = Path(__file__).resolve()
+    candidates = [
+        here.parents[3] / "eval" / "corpus" / "mvp_retrieval_corpus.jsonl",
+        Path.cwd() / "eval" / "corpus" / "mvp_retrieval_corpus.jsonl",
+        Path("/app/eval/corpus/mvp_retrieval_corpus.jsonl"),
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def _demo_documents():

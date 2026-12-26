@@ -10,6 +10,7 @@ from pathlib import Path
 from rights_rag.api.app import run as run_api
 from rights_rag.config import get_settings
 from rights_rag.db.session import session_scope
+from rights_rag.ingestion.freshness import FreshnessError, check_updates, format_report
 from rights_rag.ingestion.loader import IngestError, ingest
 from rights_rag.ingestion.store import PostgresLegalStore
 from rights_rag.qa.service import ask as run_ask
@@ -33,7 +34,17 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="rights-rag")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    serve = subparsers.add_parser("serve", help="Run the FastAPI application")
+    serve = subparsers.add_parser(
+        "serve",
+        help="Run the FastAPI demo UI and API with uvicorn",
+    )
+    serve.add_argument("--host", help="Bind address. Defaults to API_HOST or 0.0.0.0.")
+    serve.add_argument("--port", type=int, help="Bind port. Defaults to API_PORT or 8000.")
+    serve.add_argument(
+        "--reload",
+        action="store_true",
+        help="Reload on code changes. Off by default so the demo starts in one command.",
+    )
     serve.set_defaults(func=_serve)
 
     ingest_parser = subparsers.add_parser(
@@ -160,12 +171,41 @@ def main(argv: list[str] | None = None) -> None:
     )
     ask_parser.set_defaults(func=_ask)
 
+    updates_parser = subparsers.add_parser(
+        "check-updates",
+        help="Compare recorded EU versions with CELLAR SPARQL consolidated lists",
+    )
+    updates_parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Use the bundled CELLAR snapshot instead of querying SPARQL.",
+    )
+    updates_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print the freshness report as JSON.",
+    )
+    updates_parser.add_argument(
+        "--snapshot",
+        type=Path,
+        help="Override the offline snapshot path.",
+    )
+    updates_parser.set_defaults(func=_check_updates)
+
     args = parser.parse_args(argv)
     args.func(args)
 
 
-def _serve(_args: argparse.Namespace) -> None:
-    run_api()
+def _serve(args: argparse.Namespace) -> None:
+    settings = get_settings()
+    host = args.host or settings.api_host
+    port = args.port or settings.api_port
+    print(
+        f"Serving the bilingual demo at http://{host}:{port}/ "
+        "(zero API keys; offline corpus if Postgres is unavailable).",
+        file=sys.stderr,
+    )
+    run_api(host=host, port=port, reload=bool(args.reload))
 
 
 def _ingest(args: argparse.Namespace) -> None:
@@ -317,6 +357,18 @@ def _ask(args: argparse.Namespace) -> None:
         )
     )
     print(json.dumps(response.model_dump(mode="json"), ensure_ascii=False, indent=2))
+
+
+def _check_updates(args: argparse.Namespace) -> None:
+    try:
+        report = check_updates(offline=bool(args.offline), snapshot_path=args.snapshot)
+    except FreshnessError as exc:
+        print(str(exc), file=sys.stderr)
+        raise SystemExit(2) from exc
+    if args.json:
+        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+        return
+    print(format_report(report), end="")
 
 
 def _parse_bg_files(values: list[str]) -> dict[str, Path]:

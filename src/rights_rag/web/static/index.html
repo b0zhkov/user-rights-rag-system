@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="bg">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Правата ми / My Rights BG-EU</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/app.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#question" data-i18n="skip">Към въпроса</a>
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow" data-i18n="eyebrow">Двуезичен правен асистент</p>
+        <h1 data-i18n="title">Правата ми</h1>
+        <p class="subtitle" data-i18n="subtitle">
+          Права, задължения и срокове с проверени цитати от официални текстове.
+        </p>
+      </div>
+      <div class="topbar-actions">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" class="lang-btn is-active" data-lang="bg">BG</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+        <button type="button" class="ghost-btn" id="open-sources" data-i18n="sources">
+          Източници и версии
+        </button>
+        <button type="button" class="ghost-btn" id="open-traces" data-i18n="traces">Трасета</button>
+      </div>
+    </header>
+
+    <section class="notice" aria-live="polite">
+      <p data-i18n="aiNotice">
+        Вие взаимодействате с ИИ система, а не с човек (чл. 50 от Акта за изкуствения интелект).
+        Това е информационен асистент, не правен съвет.
+      </p>
+      <p data-i18n="gdprNotice">
+        Не въвеждайте лични данни — имена, ЕГН, адреси, телефони или номера на договори.
+      </p>
+    </section>
+
+    <main class="layout">
+      <section class="panel ask-panel">
+        <h2 data-i18n="askHeading">Задайте въпрос</h2>
+        <p class="hint" data-i18n="askHint">
+          Пишете както говорите. Системата сама преформулира въпроса и показва цитатите.
+        </p>
+        <div class="samples" id="samples" aria-label="Sample questions"></div>
+        <form id="ask-form">
+          <label class="sr-only" for="question" data-i18n="questionLabel">Вашият въпрос</label>
+          <textarea
+            id="question"
+            name="question"
+            rows="3"
+            required
+            data-i18n-placeholder="placeholder"
+            placeholder="Например: Купих си слушалки онлайн и искам да ги върна след 10 дни."
+          ></textarea>
+          <div class="form-row">
+            <button type="submit" class="primary-btn" id="ask-btn" data-i18n="ask">Попитай</button>
+            <p class="status" id="status" hidden></p>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel result-panel" id="result" hidden></section>
+    </main>
+
+    <aside class="drawer" id="sources-drawer" hidden>
+      <div class="drawer-card" role="dialog" aria-modal="true" aria-labelledby="sources-title">
+        <div class="drawer-head">
+          <h2 id="sources-title" data-i18n="sources">Източници и версии</h2>
+          <button type="button" class="ghost-btn" id="close-sources" data-i18n="close">Затвори</button>
+        </div>
+        <div id="sources-body"></div>
+      </div>
+    </aside>
+
+    <aside class="drawer" id="traces-drawer" hidden>
+      <div class="drawer-card" role="dialog" aria-modal="true" aria-labelledby="traces-title">
+        <div class="drawer-head">
+          <h2 id="traces-title" data-i18n="traces">Трасета</h2>
+          <button type="button" class="ghost-btn" id="close-traces" data-i18n="close">Затвори</button>
+        </div>
+        <p class="hint" data-i18n="tracesHint">
+          Пазят се само последните 50 заявки, с анонимизирани откъси и времена по етапи.
+        </p>
+        <div id="traces-body"></div>
+      </div>
+    </aside>
+  </body>
+  <script src="/static/app.js"></script>
+</html>

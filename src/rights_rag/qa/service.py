@@ -10,7 +10,7 @@ from rights_rag.qa.query_pipeline import analyze_query
 from rights_rag.qa.verifier import verify_answer
 from rights_rag.retrieval.models import SearchQuery
 from rights_rag.retrieval.service import get_retriever
-from rights_rag.schemas.ask import AskRequest, AskResponse, AskTrace
+from rights_rag.schemas.ask import AskRequest, AskResponse, AskTrace, ClarifyingPrompt
 
 
 def _elapsed_ms(started: float) -> float:
@@ -72,6 +72,7 @@ def ask(request: AskRequest) -> AskResponse:
         trace=AskTrace(
             language=analysis.language,
             domain=analysis.domain,
+            original_query=analysis.original_question,
             rewritten_query=analysis.rewritten_query,
             retrieval_mode=request.mode,
             generator_mode=generator_mode,
@@ -87,6 +88,10 @@ def ask(request: AskRequest) -> AskResponse:
             },
             clarifying_question_ids=[item.id for item in analysis.clarifying_questions],
         ),
+        clarifying=[
+            ClarifyingPrompt(id=item.id, question=item.question, options=list(item.options))
+            for item in analysis.clarifying_questions
+        ],
     )
 
 

@@ -35,8 +35,20 @@ jobs:
           APP_ENV: test
           SOURCES_PATH: data/sources/sources.yml
 
+      - name: Retrieval evaluation
+        run: python eval/retrieval.py
+        env:
+          APP_ENV: test
+          SOURCES_PATH: data/sources/sources.yml
+
       - name: Generation evaluation
         run: python eval/generation.py
+        env:
+          APP_ENV: test
+          SOURCES_PATH: data/sources/sources.yml
+
+      - name: Offline version freshness check
+        run: rights-rag check-updates --offline
         env:
           APP_ENV: test
           SOURCES_PATH: data/sources/sources.yml

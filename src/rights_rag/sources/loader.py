@@ -15,7 +15,7 @@ class SourceRegistryError(ValueError):
 
 
 def load_source_registry(path: Path | None = None) -> SourceRegistry:
-    registry_path = path or get_settings().sources_path
+    registry_path = path or resolve_sources_path()
     if not registry_path.is_file():
         raise SourceRegistryError(f"source registry not found: {registry_path}")
 
@@ -35,6 +35,21 @@ def load_source_registry(path: Path | None = None) -> SourceRegistry:
     _assert_required_eu_acts(registry)
     _assert_lex_bg_not_automated(registry)
     return registry
+
+
+def resolve_sources_path() -> Path:
+    configured = get_settings().sources_path
+    if configured.is_file():
+        return configured
+    candidates = [
+        Path.cwd() / "data" / "sources" / "sources.yml",
+        Path("/app/data/sources/sources.yml"),
+        Path(__file__).resolve().parents[3] / "data" / "sources" / "sources.yml",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return configured
 
 
 def _assert_required_eu_acts(registry: SourceRegistry) -> None:
