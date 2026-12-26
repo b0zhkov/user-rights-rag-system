@@ -58,6 +58,9 @@ testpaths = ["tests"]
 pythonpath = ["src", "."]
 addopts = ["-q", "--strict-markers"]
 filterwarnings = ["error"]
+markers = [
+    "postgres: live PostgreSQL + pgvector integration tests (skipped without DATABASE_URL)",
+]
 
 [tool.ruff]
 target-version = "py311"
