@@ -1,0 +1,518 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-12-26",
+  "source_policy": "Curated offline mapping grounded in official EU acts and Bulgarian transposing or supplementary statutes. Do not scrape lex.bg. Bulgarian article numbers are attached only when listed in this registry.",
+  "acts": [
+    {
+      "id": "eu-dir-2011-83",
+      "eu_celex": "32011L0083",
+      "celex_prefixes": [
+        "32011L0083",
+        "02011L0083"
+      ],
+      "document_slugs": [
+        "eu-dir-2011-83"
+      ],
+      "eu_label_bg": "Директива 2011/83/ЕС",
+      "eu_label_en": "Directive 2011/83/EU",
+      "relationship": "transposes_directive",
+      "directly_applicable": false,
+      "national_document_slug": "bg-zzp",
+      "act_short_bg": "ЗЗП",
+      "act_short_en": "CPA",
+      "act_title_bg": "Закон за защита на потребителите",
+      "act_title_en": "Consumer Protection Act",
+      "authority_bg": "Комисия за защита на потребителите (КЗП)",
+      "authority_en": "Commission for Consumer Protection (KZP)",
+      "authority_url": "https://www.kzp.bg",
+      "default": {
+        "provision_bg": "ЗЗП",
+        "provision_en": "Consumer Protection Act",
+        "note_bg": "Директива 2011/83/ЕС не се прилага пряко между частни лица; в България се прилага чрез Закона за защита на потребителите.",
+        "note_en": "Directive 2011/83/EU does not apply directly between private parties; in Bulgaria it is applied through the Consumer Protection Act."
+      },
+      "articles": {
+        "9": {
+          "provision_bg": "ЗЗП, чл. 50",
+          "provision_en": "Consumer Protection Act, Art. 50",
+          "note_bg": "Чл. 9 от Директива 2011/83/ЕС (14-дневен срок за отказ) е въведен с чл. 50 от ЗЗП.",
+          "note_en": "Article 9 of Directive 2011/83/EU (14-day right of withdrawal) is transposed by Article 50 of the Consumer Protection Act.",
+          "national_article": "50"
+        },
+        "10": {
+          "provision_bg": "ЗЗП",
+          "provision_en": "Consumer Protection Act",
+          "note_bg": "Чл. 10 от Директива 2011/83/ЕС урежда последиците от липса на информация за правото на отказ. Националното прилагане е по ЗЗП; конкретният член се посочва само когато е в проверения регистър.",
+          "note_en": "Article 10 of Directive 2011/83/EU covers omitted withdrawal information. National application is under the Consumer Protection Act; a Bulgarian article number is attached only when it is in the verified registry."
+        },
+        "11": {
+          "provision_bg": "ЗЗП, чл. 52",
+          "provision_en": "Consumer Protection Act, Art. 52",
+          "note_bg": "Чл. 11 от Директива 2011/83/ЕС (упражняване на правото на отказ) е въведен с чл. 52 от ЗЗП.",
+          "note_en": "Article 11 of Directive 2011/83/EU (exercise of withdrawal) is transposed by Article 52 of the Consumer Protection Act.",
+          "national_article": "52"
+        },
+        "13": {
+          "provision_bg": "ЗЗП, чл. 54",
+          "provision_en": "Consumer Protection Act, Art. 54",
+          "note_bg": "Чл. 13 от Директива 2011/83/ЕС (възстановяване на плащанията в 14 дни) е въведен с чл. 54 от ЗЗП.",
+          "note_en": "Article 13 of Directive 2011/83/EU (trader refund within 14 days) is transposed by Article 54 of the Consumer Protection Act.",
+          "national_article": "54"
+        },
+        "14": {
+          "provision_bg": "ЗЗП, чл. 55",
+          "provision_en": "Consumer Protection Act, Art. 55",
+          "note_bg": "Чл. 14 от Директива 2011/83/ЕС (връщане на стоката в 14 дни и преки разходи) е въведен с чл. 55 от ЗЗП.",
+          "note_en": "Article 14 of Directive 2011/83/EU (consumer return within 14 days and direct return cost) is transposed by Article 55 of the Consumer Protection Act.",
+          "national_article": "55"
+        }
+      }
+    },
+    {
+      "id": "eu-dir-2019-771",
+      "eu_celex": "32019L0771",
+      "celex_prefixes": [
+        "32019L0771",
+        "02019L0771"
+      ],
+      "document_slugs": [
+        "eu-dir-2019-771"
+      ],
+      "eu_label_bg": "Директива (ЕС) 2019/771",
+      "eu_label_en": "Directive (EU) 2019/771",
+      "relationship": "transposes_directive",
+      "directly_applicable": false,
+      "national_document_slug": "bg-digital-content-sale",
+      "act_short_bg": "ЗПЦСЦУПС",
+      "act_short_en": "ADCDSSG",
+      "act_title_bg": "Закон за предоставяне на цифрово съдържание и цифрови услуги и за продажба на стоки",
+      "act_title_en": "Act on Supply of Digital Content, Digital Services and Sale of Goods",
+      "authority_bg": "Комисия за защита на потребителите (КЗП)",
+      "authority_en": "Commission for Consumer Protection (KZP)",
+      "authority_url": "https://www.kzp.bg",
+      "default": {
+        "provision_bg": "ЗПЦСЦУПС",
+        "provision_en": "Act on Supply of Digital Content, Digital Services and Sale of Goods",
+        "note_bg": "Директива (ЕС) 2019/771 се прилага в България чрез Закона за предоставяне на цифрово съдържание и цифрови услуги и за продажба на стоки.",
+        "note_en": "Directive (EU) 2019/771 is applied in Bulgaria through the Act on Supply of Digital Content, Digital Services and Sale of Goods."
+      },
+      "articles": {
+        "10": {
+          "provision_bg": "ЗПЦСЦУПС, чл. 31",
+          "provision_en": "Act on Supply of Digital Content, Digital Services and Sale of Goods, Art. 31",
+          "note_bg": "Чл. 10 от Директива (ЕС) 2019/771 (двугодишна законова гаранция / отговорност на продавача) е въведен с чл. 31 от ЗПЦСЦУПС.",
+          "note_en": "Article 10 of Directive (EU) 2019/771 (two-year legal guarantee / seller liability) is transposed by Article 31 of the Sale of Goods Act.",
+          "national_article": "31"
+        },
+        "11": {
+          "provision_bg": "ЗПЦСЦУПС, чл. 32",
+          "provision_en": "Act on Supply of Digital Content, Digital Services and Sale of Goods, Art. 32",
+          "note_bg": "Чл. 11 от Директива (ЕС) 2019/771 (едногодишна обърната доказателствена тежест) е въведен с чл. 32 от ЗПЦСЦУПС.",
+          "note_en": "Article 11 of Directive (EU) 2019/771 (one-year reversal of the burden of proof) is transposed by Article 32 of the Sale of Goods Act.",
+          "national_article": "32"
+        },
+        "13": {
+          "provision_bg": "ЗПЦСЦУПС, чл. 33–36",
+          "provision_en": "Act on Supply of Digital Content, Digital Services and Sale of Goods, Arts. 33–36",
+          "note_bg": "Чл. 13 от Директива (ЕС) 2019/771 (ремонт, замяна, намаляване на цената, разваляне) е въведен с чл. 33–36 от ЗПЦСЦУПС.",
+          "note_en": "Article 13 of Directive (EU) 2019/771 (repair, replacement, price reduction, termination) is transposed by Articles 33–36 of the Sale of Goods Act.",
+          "national_article": "33-36"
+        },
+        "14": {
+          "provision_bg": "ЗПЦСЦУПС",
+          "provision_en": "Act on Supply of Digital Content, Digital Services and Sale of Goods",
+          "note_bg": "Чл. 14 от Директива (ЕС) 2019/771 урежда ремонта или замяната. Националното прилагане е по ЗПЦСЦУПС; средствата за защита са в чл. 33–36, когато е цитиран чл. 13.",
+          "note_en": "Article 14 of Directive (EU) 2019/771 covers repair or replacement. National application is under the Sale of Goods Act; the verified remedy articles 33–36 are attached when Article 13 is cited."
+        }
+      }
+    },
+    {
+      "id": "eu-reg-gdpr",
+      "eu_celex": "32016R0679",
+      "celex_prefixes": [
+        "32016R0679",
+        "02016R0679"
+      ],
+      "document_slugs": [
+        "eu-reg-gdpr"
+      ],
+      "eu_label_bg": "Регламент (ЕС) 2016/679 (GDPR)",
+      "eu_label_en": "Regulation (EU) 2016/679 (GDPR)",
+      "relationship": "supplements_regulation",
+      "directly_applicable": true,
+      "national_document_slug": "bg-zzld",
+      "act_short_bg": "ЗЗЛД",
+      "act_short_en": "PDPA",
+      "act_title_bg": "Закон за защита на личните данни",
+      "act_title_en": "Personal Data Protection Act",
+      "authority_bg": "Комисия за защита на личните данни (КЗЛД)",
+      "authority_en": "Commission for Personal Data Protection (CPDP)",
+      "authority_url": "https://www.cpdp.bg",
+      "default": {
+        "provision_bg": "ЗЗЛД",
+        "provision_en": "Personal Data Protection Act",
+        "note_bg": "Регламент (ЕС) 2016/679 се прилага пряко в България. Законът за защита на личните данни е допълващата национална рамка; надзорът е на КЗЛД.",
+        "note_en": "Regulation (EU) 2016/679 applies directly in Bulgaria. The Personal Data Protection Act is the supplementary national framework; supervision is by the CPDP."
+      },
+      "articles": {
+        "12": {
+          "provision_bg": "ЗЗЛД, чл. 38",
+          "provision_en": "Personal Data Protection Act, Art. 38",
+          "note_bg": "Регламент (ЕС) 2016/679 се прилага пряко в България. Националният ред за жалба и надзор е по ЗЗЛД, чл. 38 (в 6 месеца от узнаването на нарушението, но не по-късно от 2 години от извършването му).",
+          "note_en": "Regulation (EU) 2016/679 applies directly in Bulgaria. The national complaint and enforcement path is Personal Data Protection Act, Art. 38 (within 6 months of becoming aware of the violation, and no later than 2 years from the violation).",
+          "national_article": "38"
+        },
+        "15": {
+          "provision_bg": "ЗЗЛД, чл. 38",
+          "provision_en": "Personal Data Protection Act, Art. 38",
+          "note_bg": "Регламент (ЕС) 2016/679 се прилага пряко в България. Националният ред за жалба и надзор е по ЗЗЛД, чл. 38 (в 6 месеца от узнаването на нарушението, но не по-късно от 2 години от извършването му).",
+          "note_en": "Regulation (EU) 2016/679 applies directly in Bulgaria. The national complaint and enforcement path is Personal Data Protection Act, Art. 38 (within 6 months of becoming aware of the violation, and no later than 2 years from the violation).",
+          "national_article": "38"
+        },
+        "17": {
+          "provision_bg": "ЗЗЛД, чл. 38",
+          "provision_en": "Personal Data Protection Act, Art. 38",
+          "note_bg": "Регламент (ЕС) 2016/679 се прилага пряко в България. Националният ред за жалба и надзор е по ЗЗЛД, чл. 38 (в 6 месеца от узнаването на нарушението, но не по-късно от 2 години от извършването му).",
+          "note_en": "Regulation (EU) 2016/679 applies directly in Bulgaria. The national complaint and enforcement path is Personal Data Protection Act, Art. 38 (within 6 months of becoming aware of the violation, and no later than 2 years from the violation).",
+          "national_article": "38"
+        },
+        "20": {
+          "provision_bg": "ЗЗЛД, чл. 38",
+          "provision_en": "Personal Data Protection Act, Art. 38",
+          "note_bg": "Регламент (ЕС) 2016/679 се прилага пряко в България. Националният ред за жалба и надзор е по ЗЗЛД, чл. 38 (в 6 месеца от узнаването на нарушението, но не по-късно от 2 години от извършването му).",
+          "note_en": "Regulation (EU) 2016/679 applies directly in Bulgaria. The national complaint and enforcement path is Personal Data Protection Act, Art. 38 (within 6 months of becoming aware of the violation, and no later than 2 years from the violation).",
+          "national_article": "38"
+        },
+        "77": {
+          "provision_bg": "ЗЗЛД, чл. 38",
+          "provision_en": "Personal Data Protection Act, Art. 38",
+          "note_bg": "Регламент (ЕС) 2016/679 се прилага пряко в България. Националният ред за жалба и надзор е по ЗЗЛД, чл. 38 (в 6 месеца от узнаването на нарушението, но не по-късно от 2 години от извършването му).",
+          "note_en": "Regulation (EU) 2016/679 applies directly in Bulgaria. The national complaint and enforcement path is Personal Data Protection Act, Art. 38 (within 6 months of becoming aware of the violation, and no later than 2 years from the violation).",
+          "national_article": "38"
+        }
+      }
+    },
+    {
+      "id": "eu-reg-261-2004",
+      "eu_celex": "32004R0261",
+      "celex_prefixes": [
+        "32004R0261",
+        "02004R0261"
+      ],
+      "document_slugs": [
+        "eu-reg-261-2004"
+      ],
+      "eu_label_bg": "Регламент (ЕО) № 261/2004",
+      "eu_label_en": "Regulation (EC) No 261/2004",
+      "relationship": "supplements_regulation",
+      "directly_applicable": true,
+      "national_document_slug": "bg-civil-aviation",
+      "act_short_bg": "ЗГВ",
+      "act_short_en": "CAA Act",
+      "act_title_bg": "Закон за гражданското въздухоплаване",
+      "act_title_en": "Civil Aviation Act",
+      "authority_bg": "Главна дирекция „Гражданска въздухоплавателна администрация“ (ГД ГВА)",
+      "authority_en": "Directorate General Civil Aviation Administration (DG CAA)",
+      "authority_url": "https://www.caa.bg",
+      "default": {
+        "provision_bg": "ЗГВ",
+        "provision_en": "Civil Aviation Act",
+        "note_bg": "Регламент (ЕО) № 261/2004 се прилага пряко в България. Националният орган за прилагане е определен в рамките на Закона за гражданското въздухоплаване.",
+        "note_en": "Regulation (EC) No 261/2004 applies directly in Bulgaria. The national enforcement body is designated under the Civil Aviation Act."
+      },
+      "articles": {
+        "4": {
+          "provision_bg": "ЗГВ",
+          "provision_en": "Civil Aviation Act",
+          "note_bg": "Регламент (ЕО) № 261/2004 се прилага пряко в България. Националният орган за прилагане е определен в рамките на Закона за гражданското въздухоплаване.",
+          "note_en": "Regulation (EC) No 261/2004 applies directly in Bulgaria. The national enforcement body is designated under the Civil Aviation Act."
+        },
+        "5": {
+          "provision_bg": "ЗГВ",
+          "provision_en": "Civil Aviation Act",
+          "note_bg": "Регламент (ЕО) № 261/2004 се прилага пряко в България. Националният орган за прилагане е определен в рамките на Закона за гражданското въздухоплаване.",
+          "note_en": "Regulation (EC) No 261/2004 applies directly in Bulgaria. The national enforcement body is designated under the Civil Aviation Act."
+        },
+        "6": {
+          "provision_bg": "ЗГВ",
+          "provision_en": "Civil Aviation Act",
+          "note_bg": "Регламент (ЕО) № 261/2004 се прилага пряко в България. Националният орган за прилагане е определен в рамките на Закона за гражданското въздухоплаване.",
+          "note_en": "Regulation (EC) No 261/2004 applies directly in Bulgaria. The national enforcement body is designated under the Civil Aviation Act."
+        },
+        "7": {
+          "provision_bg": "ЗГВ",
+          "provision_en": "Civil Aviation Act",
+          "note_bg": "Регламент (ЕО) № 261/2004 се прилага пряко в България. Националният орган за прилагане е определен в рамките на Закона за гражданското въздухоплаване.",
+          "note_en": "Regulation (EC) No 261/2004 applies directly in Bulgaria. The national enforcement body is designated under the Civil Aviation Act."
+        },
+        "8": {
+          "provision_bg": "ЗГВ",
+          "provision_en": "Civil Aviation Act",
+          "note_bg": "Регламент (ЕО) № 261/2004 се прилага пряко в България. Националният орган за прилагане е определен в рамките на Закона за гражданското въздухоплаване.",
+          "note_en": "Regulation (EC) No 261/2004 applies directly in Bulgaria. The national enforcement body is designated under the Civil Aviation Act."
+        },
+        "9": {
+          "provision_bg": "ЗГВ",
+          "provision_en": "Civil Aviation Act",
+          "note_bg": "Регламент (ЕО) № 261/2004 се прилага пряко в България. Националният орган за прилагане е определен в рамките на Закона за гражданското въздухоплаване.",
+          "note_en": "Regulation (EC) No 261/2004 applies directly in Bulgaria. The national enforcement body is designated under the Civil Aviation Act."
+        }
+      }
+    },
+    {
+      "id": "bg-zzp",
+      "eu_celex": null,
+      "celex_prefixes": [],
+      "document_slugs": [
+        "bg-zzp"
+      ],
+      "eu_label_bg": "Закон за защита на потребителите",
+      "eu_label_en": "Consumer Protection Act",
+      "relationship": "national_enforcement",
+      "directly_applicable": false,
+      "national_document_slug": "bg-zzp",
+      "act_short_bg": "ЗЗП",
+      "act_short_en": "CPA",
+      "act_title_bg": "Закон за защита на потребителите",
+      "act_title_en": "Consumer Protection Act",
+      "authority_bg": "Комисия за защита на потребителите (КЗП)",
+      "authority_en": "Commission for Consumer Protection (KZP)",
+      "authority_url": "https://www.kzp.bg",
+      "default": {
+        "provision_bg": "ЗЗП",
+        "provision_en": "Consumer Protection Act",
+        "note_bg": "ЗЗП е националният акт. Компетентният орган е Комисията за защита на потребителите.",
+        "note_en": "The Consumer Protection Act is the national statute. The competent authority is the Commission for Consumer Protection."
+      },
+      "articles": {
+        "50": {
+          "provision_bg": "ЗЗП, чл. 50",
+          "provision_en": "Consumer Protection Act, Art. 50",
+          "note_bg": "Чл. 50 от ЗЗП урежда отказа от договор от разстояние и въвежда чл. 9 от Директива 2011/83/ЕС.",
+          "note_en": "Article 50 of the Consumer Protection Act governs withdrawal from a distance contract and transposes Article 9 of Directive 2011/83/EU.",
+          "national_article": "50"
+        },
+        "112": {
+          "provision_bg": "ЗЗП, чл. 112",
+          "provision_en": "Consumer Protection Act, Art. 112",
+          "note_bg": "Чл. 112 от ЗЗП урежда рекламацията. Компетентният орган е КЗП.",
+          "note_en": "Article 112 of the Consumer Protection Act governs the consumer complaint. The competent authority is the KZP.",
+          "national_article": "112"
+        }
+      }
+    },
+    {
+      "id": "bg-zzld",
+      "eu_celex": null,
+      "celex_prefixes": [],
+      "document_slugs": [
+        "bg-zzld"
+      ],
+      "eu_label_bg": "Закон за защита на личните данни",
+      "eu_label_en": "Personal Data Protection Act",
+      "relationship": "national_enforcement",
+      "directly_applicable": false,
+      "national_document_slug": "bg-zzld",
+      "act_short_bg": "ЗЗЛД",
+      "act_short_en": "PDPA",
+      "act_title_bg": "Закон за защита на личните данни",
+      "act_title_en": "Personal Data Protection Act",
+      "authority_bg": "Комисия за защита на личните данни (КЗЛД)",
+      "authority_en": "Commission for Personal Data Protection (CPDP)",
+      "authority_url": "https://www.cpdp.bg",
+      "default": {
+        "provision_bg": "ЗЗЛД",
+        "provision_en": "Personal Data Protection Act",
+        "note_bg": "ЗЗЛД допълва GDPR в България. Компетентният орган е КЗЛД.",
+        "note_en": "The Personal Data Protection Act supplements the GDPR in Bulgaria. The competent authority is the CPDP."
+      },
+      "articles": {
+        "38": {
+          "provision_bg": "ЗЗЛД, чл. 38",
+          "provision_en": "Personal Data Protection Act, Art. 38",
+          "note_bg": "Регламент (ЕС) 2016/679 се прилага пряко в България. Националният ред за жалба и надзор е по ЗЗЛД, чл. 38 (в 6 месеца от узнаването на нарушението, но не по-късно от 2 години от извършването му).",
+          "note_en": "Regulation (EU) 2016/679 applies directly in Bulgaria. The national complaint and enforcement path is Personal Data Protection Act, Art. 38 (within 6 months of becoming aware of the violation, and no later than 2 years from the violation).",
+          "national_article": "38"
+        }
+      }
+    },
+    {
+      "id": "bg-labour-code",
+      "eu_celex": null,
+      "celex_prefixes": [],
+      "document_slugs": [
+        "bg-labour-code"
+      ],
+      "eu_label_bg": "Кодекс на труда",
+      "eu_label_en": "Labour Code",
+      "relationship": "national_enforcement",
+      "directly_applicable": false,
+      "national_document_slug": "bg-labour-code",
+      "act_short_bg": "КТ",
+      "act_short_en": "LC",
+      "act_title_bg": "Кодекс на труда",
+      "act_title_en": "Labour Code",
+      "authority_bg": "Изпълнителна агенция „Главна инспекция по труда“ (ИА ГИТ)",
+      "authority_en": "General Labour Inspectorate Executive Agency (GLI)",
+      "authority_url": "https://gli.government.bg",
+      "default": {
+        "provision_bg": "Кодекс на труда",
+        "provision_en": "Labour Code",
+        "note_bg": "Кодексът на труда е националният акт. Компетентният орган е Главната инспекция по труда.",
+        "note_en": "The Labour Code is the national act. The competent authority is the General Labour Inspectorate."
+      },
+      "articles": {
+        "155": {
+          "provision_bg": "Кодекс на труда, чл. 155",
+          "provision_en": "Labour Code, Art. 155",
+          "note_bg": "Цитираната разпоредба е от Кодекса на труда. Компетентният орган е ИА ГИТ.",
+          "note_en": "The cited provision is from the Labour Code. The competent authority is the GLI.",
+          "national_article": "155"
+        },
+        "156": {
+          "provision_bg": "Кодекс на труда, чл. 156",
+          "provision_en": "Labour Code, Art. 156",
+          "note_bg": "Цитираната разпоредба е от Кодекса на труда. Компетентният орган е ИА ГИТ.",
+          "note_en": "The cited provision is from the Labour Code. The competent authority is the GLI.",
+          "national_article": "156"
+        },
+        "224": {
+          "provision_bg": "Кодекс на труда, чл. 224",
+          "provision_en": "Labour Code, Art. 224",
+          "note_bg": "Цитираната разпоредба е от Кодекса на труда. Компетентният орган е ИА ГИТ.",
+          "note_en": "The cited provision is from the Labour Code. The competent authority is the GLI.",
+          "national_article": "224"
+        },
+        "326": {
+          "provision_bg": "Кодекс на труда, чл. 326",
+          "provision_en": "Labour Code, Art. 326",
+          "note_bg": "Цитираната разпоредба е от Кодекса на труда. Компетентният орган е ИА ГИТ.",
+          "note_en": "The cited provision is from the Labour Code. The competent authority is the GLI.",
+          "national_article": "326"
+        },
+        "328": {
+          "provision_bg": "Кодекс на труда, чл. 328",
+          "provision_en": "Labour Code, Art. 328",
+          "note_bg": "Цитираната разпоредба е от Кодекса на труда. Компетентният орган е ИА ГИТ.",
+          "note_en": "The cited provision is from the Labour Code. The competent authority is the GLI.",
+          "national_article": "328"
+        }
+      }
+    }
+  ],
+  "query_aliases": [
+    {
+      "aliases": [
+        "ззп",
+        "кзп",
+        "kzp",
+        "consumer protection act"
+      ],
+      "domain": "consumer",
+      "document_slug": "bg-zzp",
+      "eu_document_slug": "eu-dir-2011-83",
+      "expand_terms": [
+        "Закон за защита на потребителите",
+        "Директива 2011/83",
+        "Directive 2011/83",
+        "право на отказ"
+      ],
+      "reverse_articles": {
+        "50": "9",
+        "52": "11",
+        "54": "13",
+        "55": "14"
+      },
+      "national_text_in_corpus": true
+    },
+    {
+      "aliases": [
+        "зпцсцупс",
+        "зпцсцуп",
+        "цифрово съдържание",
+        "sale of goods act"
+      ],
+      "domain": "consumer",
+      "document_slug": "bg-digital-content-sale",
+      "eu_document_slug": "eu-dir-2019-771",
+      "expand_terms": [
+        "Закон за предоставяне на цифрово съдържание и цифрови услуги и за продажба на стоки",
+        "Директива 2019/771",
+        "Directive 2019/771",
+        "несъответствие на стоката",
+        "lack of conformity"
+      ],
+      "reverse_articles": {
+        "31": "10",
+        "32": "11",
+        "33": "13",
+        "34": "13",
+        "35": "13",
+        "36": "13"
+      },
+      "national_text_in_corpus": false
+    },
+    {
+      "aliases": [
+        "ззлд",
+        "кзлд",
+        "cpdp",
+        "personal data protection act"
+      ],
+      "domain": "personal_data",
+      "document_slug": "bg-zzld",
+      "eu_document_slug": "eu-reg-gdpr",
+      "expand_terms": [
+        "Закон за защита на личните данни",
+        "GDPR",
+        "Регламент 2016/679",
+        "лични данни"
+      ],
+      "reverse_articles": {
+        "38": "77"
+      },
+      "national_text_in_corpus": true
+    },
+    {
+      "aliases": [
+        "гд гва",
+        "гва",
+        "caa",
+        "згв",
+        "civil aviation"
+      ],
+      "domain": "air_passenger",
+      "document_slug": "bg-civil-aviation",
+      "eu_document_slug": "eu-reg-261-2004",
+      "expand_terms": [
+        "Регламент 261/2004",
+        "Regulation 261/2004",
+        "права на пътниците",
+        "air passenger rights"
+      ],
+      "reverse_articles": {},
+      "national_text_in_corpus": false
+    },
+    {
+      "aliases": [
+        "кодекс на труда",
+        "кт",
+        "гит",
+        "гли",
+        "gli",
+        "labour code",
+        "labor code"
+      ],
+      "domain": "labour",
+      "document_slug": "bg-labour-code",
+      "eu_document_slug": null,
+      "expand_terms": [
+        "Кодекс на труда",
+        "Labour Code",
+        "Главна инспекция по труда"
+      ],
+      "reverse_articles": {},
+      "national_text_in_corpus": true
+    }
+  ]
+}

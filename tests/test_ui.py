@@ -34,6 +34,9 @@ def test_static_assets_are_served(client: TestClient) -> None:
     assert "conversation_history" in js.text
     assert "New conversation" in js.text
     assert "Нов разговор" in js.text
+    assert "Bulgarian Law & Enforcement Authority" in js.text
+    assert "Българско законодателство и компетентен орган" in js.text
+    assert "national_references" in js.text
     home = client.get("/")
     assert "reset-conversation" in home.text
     assert 'id="thread"' in home.text

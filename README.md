@@ -71,6 +71,8 @@ Without Postgres or model weights, the API loads the bundled excerpt corpus in `
 
 **Claim-level numeric checks.** After citation matching, rights and obligations are scanned for durations, money amounts, and distances in Bulgarian and English (`14 дни` / `14 days`, `250 евро` / `EUR 250`, `1500 км` / `1500 kilometres`). A claim must appear in a cited or retrieved parent provision. Unsupported numbers are dropped; if nothing grounded remains, the system abstains.
 
+**EU ↔ Bulgarian transposition and enforcement mapping.** Directives do not apply directly between private parties in Bulgaria, and even directly applicable regulations are enforced by named national authorities. After citation verification, a grounded answer attaches only curated cross-references from `data/cross_references.json`: the transposing or supplementary Bulgarian provision, and the competent authority (`kzp.bg`, `cpdp.bg`, `caa.bg`, `gli.government.bg`). The registry is offline and deterministic. Bulgarian article numbers are never inferred; they appear only when the verified EU or national citation is in that registry. Abstentions and clarifying questions carry no national references.
+
 **Multi-turn follow-ups.** `POST /ask` accepts a bounded `conversation_history`. Short clarifications such as “I bought it online 10 days ago” are merged with the prior user question before classification and retrieval, so the same clarifying question is not asked again. `GET /traces` stores only the turn count, never the history text.
 
 **Extractive fallback when no LLM key is set.** `LLM_API_BASE`, `LLM_API_KEY`, and `LLM_MODEL` enable any OpenAI-compatible chat API. Empty values keep CI and the public demo offline and deterministic.
@@ -87,6 +89,20 @@ Four domains with frequent questions and inspectable official texts:
 4. **Basic labour rights** — Bulgarian Labour Code, preferring the IISDA consolidated PDF.
 
 Out of MVP: case law, the full Bulgarian statute book, complaint drafting, and personalised legal advice.
+
+## EU ↔ Bulgarian transposition and enforcement
+
+EU directives in this corpus are enforced in Bulgaria through national statutes. Directly applicable regulations still have a Bulgarian complaint and supervision path. The demo therefore shows a **Bulgarian Law & Enforcement Authority** panel under the verified citations.
+
+| EU / national act | Bulgarian mapping | Competent authority |
+| --- | --- | --- |
+| Directive 2011/83/EU, Arts. 9, 11, 13, 14 | ЗЗП, чл. 50, 52, 54, 55 | КЗП (`kzp.bg`) |
+| Directive (EU) 2019/771, Arts. 10, 11, 13 | ЗПЦСЦУПС, чл. 31, 32, 33–36 | КЗП (`kzp.bg`) |
+| GDPR, Arts. 12, 15, 17, 20, 77 | Directly applicable; complaint path ЗЗЛД, чл. 38 | КЗЛД (`cpdp.bg`) |
+| Regulation (EC) No 261/2004, Arts. 5–9 | Directly applicable; enforcement under ЗГВ | ГД ГВА (`caa.bg`) |
+| Labour Code | National act itself | ИА ГИТ (`gli.government.bg`) |
+
+The mapping lives in [`data/cross_references.json`](data/cross_references.json) and is loaded by `rights_rag.legal.cross_references`. It is curated and offline. The system does not scrape `lex.bg`, and it never invents a Bulgarian article number that is absent from the registry.
 
 ## One-command local demo
 
@@ -242,10 +258,12 @@ src/rights_rag/          Application package
   ingestion/             CELLAR client, EU/BG parsers, loader, freshness check
   retrieval/             Chunker, BM25/FTS, embeddings, hybrid RRF, reranker
   qa/                    Query pipeline, numeric claim checks, generator, citation verifier
+  legal/                 Curated EU ↔ Bulgarian cross-reference registry and loader
   observability/         Privacy-safe in-memory trace store
   schemas/               Pydantic contracts, including the structured answer
   sources/               YAML registry loader
 data/sources/            Codified MVP domains, verified sources, CELLAR snapshot
+data/cross_references.json  Verified EU article ↔ Bulgarian statute and authority mapping
 eval/                    Golden retrieval/generation questions and offline corpus
 tests/                   Offline unit tests and parser fixtures
 ```
@@ -256,6 +274,7 @@ tests/                   Offline unit tests and parser fixtures
 
 - `rights` and `obligations_and_deadlines`, each with citations
 - `citations[]` with act, CELEX or law key, article, paragraph, version, version date, canonical URL, and a verbatim quote
+- `national_references[]` with the verified Bulgarian transposition or enforcement act, provision, and competent authority
 - `clarifying_questions` when a critical fact is missing
 - `suggested_followups` with two or three next questions
 - `abstained` / `insufficient_basis` plus `abstention_reason`
@@ -274,7 +293,8 @@ A grounded answer without citations is rejected by the schema. An abstention can
 | **4 — UI and tracing** | Bilingual interface, citation display, pipeline traces, version refresh |
 | **5 — Evaluation** | 100–150 question golden set, published metrics, CI regression gates |
 | **Hardening step 1** | Claim-level numeric/deadline checks and multi-turn conversation context |
-| **Hardening step 2** (this change) | Retrieval tuning, 100+ BG/EN golden eval, adversarial cases, CI regression gates |
+| **Hardening step 2** | Retrieval tuning, 100+ BG/EN golden eval, adversarial cases, CI regression gates |
+| **Hardening step 3** (this change) | EU ↔ Bulgarian transposition mapping, national citations, and enforcement authorities |
 
 ## Legal notice
 

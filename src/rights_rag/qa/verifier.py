@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, Field
 
+from rights_rag.legal.cross_references import attach_national_references
 from rights_rag.qa.generator import build_abstention_answer
 from rights_rag.qa.numeric import (
     NumericMismatch,
@@ -324,7 +325,10 @@ def verify_answer(
     )
 
     if analysis.domain == "out_of_scope":
-        abstained = build_abstention_answer(analysis, reason="out_of_scope")
+        abstained = attach_national_references(
+            build_abstention_answer(analysis, reason="out_of_scope"),
+            needs_clarification=analysis.needs_clarification,
+        )
         return VerificationResult(
             answer=abstained,
             retrieved_citation_count=retrieved_count,
@@ -334,7 +338,10 @@ def verify_answer(
         )
 
     if retrieval_below_threshold(hits, min_score=min_score):
-        abstained = build_abstention_answer(analysis, reason="retrieval_below_threshold")
+        abstained = attach_national_references(
+            build_abstention_answer(analysis, reason="retrieval_below_threshold"),
+            needs_clarification=analysis.needs_clarification,
+        )
         return VerificationResult(
             answer=abstained,
             retrieved_citation_count=retrieved_count,
@@ -371,7 +378,10 @@ def verify_answer(
 
     if answer.insufficient_basis:
         return VerificationResult(
-            answer=answer,
+            answer=attach_national_references(
+                answer,
+                needs_clarification=analysis.needs_clarification,
+            ),
             checks=checks,
             retrieved_citation_count=retrieved_count,
             verified_citation_count=len(rebuilt),
@@ -390,7 +400,10 @@ def verify_answer(
             if numeric.mismatches_dropped and not rights and not obligations
             else "no_verified_citations"
         )
-        abstained = build_abstention_answer(analysis, reason=reason)
+        abstained = attach_national_references(
+            build_abstention_answer(analysis, reason=reason),
+            needs_clarification=analysis.needs_clarification,
+        )
         return VerificationResult(
             answer=abstained,
             checks=checks,
@@ -405,16 +418,20 @@ def verify_answer(
             abstention_reason=reason,
         )
 
-    verified_answer = answer.model_copy(
-        update={
-            "rights": rights,
-            "obligations_and_deadlines": obligations,
-            "citations": rebuilt,
-            "insufficient_basis": False,
-            "abstained": False,
-            "abstention_reason": None,
-            "clarifying_questions": analysis.clarifying_prompts or answer.clarifying_questions,
-        }
+    verified_answer = attach_national_references(
+        answer.model_copy(
+            update={
+                "rights": rights,
+                "obligations_and_deadlines": obligations,
+                "citations": rebuilt,
+                "insufficient_basis": False,
+                "abstained": False,
+                "abstention_reason": None,
+                "clarifying_questions": analysis.clarifying_prompts or answer.clarifying_questions,
+                "national_references": [],
+            }
+        ),
+        needs_clarification=analysis.needs_clarification,
     )
     return VerificationResult(
         answer=verified_answer,

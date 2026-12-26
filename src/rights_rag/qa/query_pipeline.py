@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from rights_rag.constants import MVP_DOMAIN_IDS, DomainId, LanguageCode
+from rights_rag.legal.cross_references import match_query_aliases
 from rights_rag.retrieval.lexical import detect_language
 from rights_rag.schemas.ask import MAX_CONVERSATION_TURNS, ConversationTurn
 
@@ -84,6 +85,9 @@ DOMAIN_TERMS: dict[DomainId, tuple[str, ...]] = {
         "покупк",
         "рекламац",
         "ззп",
+        "кзп",
+        "зпцсцупс",
+        "зпцсцуп",
         "върна",
         "връщан",
         "отказ от договор",
@@ -124,6 +128,9 @@ DOMAIN_TERMS: dict[DomainId, tuple[str, ...]] = {
         "закъсн",
         "отмен",
         "превозвач",
+        "гд гва",
+        "гва",
+        "згв",
         "flight",
         "airline",
         "airport",
@@ -141,6 +148,8 @@ DOMAIN_TERMS: dict[DomainId, tuple[str, ...]] = {
         "личните данни",
         "gdpr",
         "орзд",
+        "ззлд",
+        "кзлд",
         "съгласие",
         "изтри",
         "маркетинг",
@@ -178,6 +187,8 @@ DOMAIN_TERMS: dict[DomainId, tuple[str, ...]] = {
         "annual leave",
         "unused leave",
         "labour code",
+        "главна инспекция по труда",
+        "инспекция по труда",
     ),
 }
 
@@ -353,9 +364,11 @@ LABOUR_DISMISSAL_FACTS = (
 )
 
 ACT_HINTS: tuple[tuple[tuple[str, ...], str], ...] = (
-    (("ззп", "consumer protection"), "bg-zzp"),
-    (("ззлд", "personal data protection act"), "bg-zzld"),
+    (("зпцсцупс", "зпцсцуп"), "eu-dir-2019-771"),
+    (("ззп", "кзп", "consumer protection"), "bg-zzp"),
+    (("ззлд", "кзлд", "personal data protection act"), "bg-zzld"),
     (("кодекс на труда", "labour code", "labor code"), "bg-labour-code"),
+    (("гд гва", "гва", "згв"), "eu-reg-261-2004"),
     (("gdpr", "2016/679", "орзд"), "eu-reg-gdpr"),
     (("261/2004",), "eu-reg-261-2004"),
     (("2011/83",), "eu-dir-2011-83"),
@@ -364,9 +377,11 @@ ACT_HINTS: tuple[tuple[tuple[str, ...], str], ...] = (
 
 SLUG_DOMAINS: dict[str, DomainId] = {
     "bg-zzp": "consumer",
+    "bg-digital-content-sale": "consumer",
     "eu-dir-2011-83": "consumer",
     "eu-dir-2019-771": "consumer",
     "eu-reg-261-2004": "air_passenger",
+    "bg-civil-aviation": "air_passenger",
     "eu-reg-gdpr": "personal_data",
     "bg-zzld": "personal_data",
     "bg-labour-code": "labour",
@@ -444,6 +459,12 @@ def classify_domain(
     best_score = scores[best_domain]
     if out_score > 0 and out_score >= best_score:
         return "out_of_scope", scores, "matched_out_of_scope_terms"
+    alias_matches = match_query_aliases(question)
+    if alias_matches:
+        alias_domain = alias_matches[0].domain
+        scores[alias_domain] = max(scores.get(alias_domain, 0.0), 1.0)
+        if best_score <= 0 or scores[alias_domain] >= best_score:
+            return alias_domain, scores, None
     if best_score <= 0:
         for citation in extract_explicit_citations(question):
             if citation.document_slug and citation.document_slug in SLUG_DOMAINS:
@@ -468,6 +489,10 @@ def rewrite_query(
         for triggers, expansions in REWRITE_RULES:
             if _contains_any(haystack, triggers):
                 terms.extend(expansions)
+        for alias in match_query_aliases(question):
+            terms.extend(alias.expand_terms)
+            if alias.eu_document_slug:
+                terms.append(alias.eu_document_slug)
         if language == "bg":
             terms.append("права задължения срок")
         else:
@@ -483,11 +508,24 @@ def extract_explicit_citations(question: str) -> list[ExplicitCitation]:
     found: list[ExplicitCitation] = []
     haystack = question
     slug = None
-    folded = question.casefold()
-    for hints, document_slug in ACT_HINTS:
-        if _contains_any(folded, hints):
-            slug = document_slug
-            break
+    reverse_articles: dict[str, str] = {}
+    national_text_in_corpus = True
+    alias_matches = match_query_aliases(question)
+    if alias_matches:
+        primary = alias_matches[0]
+        reverse_articles = dict(primary.reverse_articles)
+        national_text_in_corpus = primary.national_text_in_corpus
+        slug = (
+            primary.document_slug
+            if primary.national_text_in_corpus
+            else (primary.eu_document_slug or primary.document_slug)
+        )
+    else:
+        folded = question.casefold()
+        for hints, document_slug in ACT_HINTS:
+            if _contains_any(folded, hints):
+                slug = document_slug
+                break
     matches = [
         *_EXPLICIT_BG_RE.finditer(haystack),
         *_EXPLICIT_EN_RE.finditer(haystack),
@@ -495,11 +533,15 @@ def extract_explicit_citations(question: str) -> list[ExplicitCitation]:
     for match in matches:
         window = haystack[match.end() : match.end() + 24]
         paragraph_match = _PARAGRAPH_RE.search(window)
+        article = match.group(1)
+        citation_slug = slug
+        if reverse_articles and not national_text_in_corpus and article in reverse_articles:
+            article = reverse_articles[article]
         found.append(
             ExplicitCitation(
-                article=match.group(1),
+                article=article,
                 paragraph=paragraph_match.group(1) if paragraph_match else None,
-                document_slug=slug,
+                document_slug=citation_slug,
                 raw=match.group(0),
             )
         )

@@ -13,6 +13,7 @@ from rights_rag.constants import (
     DomainId,
     LanguageCode,
 )
+from rights_rag.legal.cross_references import NationalReference
 
 
 class Citation(BaseModel):
@@ -95,6 +96,12 @@ class StructuredAnswer(BaseModel):
         default_factory=list,
         description="Deduplicated verified citations used in the answer.",
     )
+    national_references: list[NationalReference] = Field(
+        default_factory=list,
+        description=(
+            "Verified Bulgarian transposition or enforcement references for the cited provisions."
+        ),
+    )
     not_covered: list[str] = Field(default_factory=list)
     insufficient_basis: bool = Field(
         description=(
@@ -165,7 +172,13 @@ class StructuredAnswer(BaseModel):
         if self.insufficient_basis:
             if grounded_items:
                 raise ValueError("abstention answers must not assert rights or obligations")
+            if self.national_references:
+                raise ValueError("abstention answers must not attach national references")
             return self
+        if self.clarifying_questions and self.national_references:
+            raise ValueError(
+                "answers that ask a clarifying question must not attach national references"
+            )
 
         if self.domain == "out_of_scope":
             raise ValueError("out-of-scope questions must set insufficient_basis=true")

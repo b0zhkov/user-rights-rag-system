@@ -63,6 +63,12 @@ const I18N = {
     historyTurns: "Използвани ходове от разговора",
     contextualized: "Контекстуализиран въпрос",
     reasonNumeric: "Числовите твърдения не съвпаднаха с цитираните текстове.",
+    nationalLaw: "Българско законодателство и компетентен орган",
+    nationalRefs: "Национални препратки",
+    transposedBy: "Въведена в българското право чрез",
+    directlyApplicable: "Пряко приложим регламент; национално прилагане чрез",
+    nationalAct: "Национален акт",
+    competentAuthority: "Компетентен орган",
   },
   en: {
     skip: "Skip to the question",
@@ -128,6 +134,12 @@ const I18N = {
     historyTurns: "Conversation turns used",
     contextualized: "Contextualized query",
     reasonNumeric: "Numeric claims did not match the cited texts.",
+    nationalLaw: "Bulgarian Law & Enforcement Authority",
+    nationalRefs: "National references",
+    transposedBy: "Transposed into Bulgarian law by",
+    directlyApplicable: "Directly applicable regulation; national enforcement under",
+    nationalAct: "National act",
+    competentAuthority: "Competent authority",
   },
 };
 
@@ -411,6 +423,7 @@ function renderAnswer(payload) {
         ? `<section class="section"><h3>${t("citations")}</h3><ul class="cite-list">${citationItems}</ul></section>`
         : ""
     }
+    ${renderNationalReferences(answer)}
     ${renderClarifying(payload)}
     ${renderChips(t("followups"), answer.suggested_followups || answer.follow_up_questions || [], "followup")}
     ${
@@ -452,6 +465,51 @@ function renderAnswer(payload) {
       rawToggle.textContent = hidden ? t("hideJson") : t("rawJson");
     });
   }
+}
+
+function renderNationalReferences(answer) {
+  const references = answer.national_references || [];
+  if (!references.length || answer.abstained) {
+    return "";
+  }
+  const items = references
+    .map((reference) => {
+      const euLabel =
+        (state.lang === "bg" ? reference.eu_label_bg : reference.eu_label_en) ||
+        reference.eu_label_en ||
+        "";
+      const provision = state.lang === "bg" ? reference.provision_bg : reference.provision_en;
+      const note = state.lang === "bg" ? reference.note_bg : reference.note_en;
+      const authority = state.lang === "bg" ? reference.authority_bg : reference.authority_en;
+      let relation = t("nationalAct");
+      if (reference.relationship === "transposes_directive") {
+        relation = t("transposedBy");
+      } else if (reference.relationship === "supplements_regulation") {
+        relation = t("directlyApplicable");
+      }
+      const mapping = euLabel
+        ? `${escapeHtml(euLabel)} → ${escapeHtml(provision)}`
+        : escapeHtml(provision);
+      const host = String(reference.authority_url || "")
+        .replace(/^https?:\/\//, "")
+        .replace(/\/$/, "");
+      const link = reference.authority_url
+        ? `<a href="${escapeHtml(reference.authority_url)}" target="_blank" rel="noreferrer">${escapeHtml(
+            host || reference.authority_url,
+          )}</a>`
+        : "";
+      return `<li class="national-card">
+        <div class="cite-meta">${escapeHtml(relation)}</div>
+        <strong>${mapping}</strong>
+        <p class="meta">${escapeHtml(note)}</p>
+        <div class="national-authority">
+          <strong>${t("competentAuthority")}:</strong> ${escapeHtml(authority)}
+          ${link}
+        </div>
+      </li>`;
+    })
+    .join("");
+  return `<section class="section national-law"><h3>${t("nationalLaw")}</h3><ul class="cite-list">${items}</ul></section>`;
 }
 
 function renderCitation(citation) {
@@ -550,6 +608,9 @@ function renderTrace(payload, trace) {
       )}</span></div>
       <div><strong>${t("historyTurns")}</strong><span>${escapeHtml(
         String(trace.history_turns_used ?? 0),
+      )}</span></div>
+      <div><strong>${t("nationalRefs")}</strong><span>${escapeHtml(
+        String(trace.national_reference_count ?? 0),
       )}</span></div>
       <div><strong>${t("contextualized")}</strong><span>${escapeHtml(
         trace.contextualized_query || payload.question,

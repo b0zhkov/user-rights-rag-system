@@ -14,6 +14,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY data/sources ./data/sources
+COPY data/cross_references.json ./data/cross_references.json
 COPY eval/corpus ./eval/corpus
 COPY tests/fixtures ./tests/fixtures
 COPY alembic.ini ./
