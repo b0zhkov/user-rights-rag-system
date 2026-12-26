@@ -2,7 +2,7 @@
 
 A bilingual (Bulgarian + English) retrieval-augmented assistant for everyday legal questions. A user can ask in ordinary language — “My washing machine broke after 14 months, what can I do?” — and the system is designed to return **rights**, **obligations and deadlines**, **verified citations** (act, article, paragraph/алинея, version), next steps, and an explicit abstention when the loaded texts are not enough.
 
-This repository currently contains **Phase 1 (Data ingestion)**: CELLAR fetch, structure-aware EU and Bulgarian parsers, versioned provisions, and an idempotent loader. Retrieval and grounded generation land in later phases.
+This repository currently contains **Phase 2 (Retrieval)**: structure-aware chunking, Bulgarian/English lexical search, hybrid RRF retrieval, optional reranking, `POST /search`, and the first 50-question golden set. Grounded generation lands in Phase 3.
 
 The original Bulgarian design document, including the 26 December 2026 source verification log, is in [`docs/plan-bg-eu-prava-rag.md`](docs/plan-bg-eu-prava-rag.md).
 
@@ -56,7 +56,7 @@ ONLINE: ANSWER
       → abstain or return rights + obligations + deadlines + disclaimer
 ```
 
-Phase 1 implements the offline indexing path through parsed provisions and cross-references. Chunking, embeddings, and retrieval remain Phase 2.
+Phase 2 chunks parsed provisions by article and paragraph/алинея, indexes them for BM25/FTS and dense search, fuses the rankings with Reciprocal Rank Fusion, optionally reranks, and expands matches to the parent article.
 
 ### Why this stack
 
@@ -82,15 +82,17 @@ EU regulations are cited directly. EU directives are usually answered from the B
 
 ```text
 src/rights_rag/          Application package
-  api/                   FastAPI app (`GET /health`, `GET /sources`)
+  api/                   FastAPI app (`GET /health`, `GET /sources`, `POST /search`)
   db/                    SQLAlchemy models for the core schema
   ingestion/             CELLAR client, EU/BG parsers, loader
+  retrieval/             Chunker, BM25/FTS, embeddings, hybrid RRF, reranker
   schemas/               Pydantic contracts, including the structured answer
   sources/               YAML registry loader
 data/sources/sources.yml Codified MVP domains and verified sources
 data/raw/                Local snapshots only (gitignored)
 alembic/                 Schema migrations
 docs/                    Design plan
+eval/                    Golden retrieval questions, offline corpus, metrics harness
 tests/                   Offline unit tests and parser fixtures
 ```
 
@@ -116,6 +118,7 @@ Then open:
 
 - `GET http://127.0.0.1:8000/health`
 - `GET http://127.0.0.1:8000/sources`
+- `POST http://127.0.0.1:8000/search`
 
 Ingest official texts after the schema is applied:
 
@@ -133,6 +136,31 @@ rights-rag ingest --scope bg --bg-file bg-labour-code=data/raw/bg/bg-labour-code
 ```
 
 CELLAR snapshots are cached under `data/raw/cellar/{celex}/{lang}/` with SHA-256 metadata. Re-running ingest is idempotent when the hash is unchanged. Do not scrape `lex.bg` or `eur-lex.europa.eu`.
+
+Index and search without model weights (CI and CPU demos use the deterministic hash encoder and lexical reranker):
+
+```bash
+rights-rag ingest --dry-run --jsonl /tmp/rights-rag.jsonl --scope bg \
+  --bg-file bg-labour-code=tests/fixtures/bg/labour_code_excerpt.txt
+rights-rag index --jsonl /tmp/rights-rag.jsonl --output /tmp/chunks.json
+rights-rag search "Колко дни платен годишен отпуск имам?" --index /tmp/chunks.json
+
+# Compare retrieval modes on the 50-question golden set
+python eval/retrieval.py
+```
+
+`POST /search` accepts `query`, optional `language`, `domain`, `as_of`, `mode` (`bm25_only`, `dense_only`, `hybrid_rrf`, `hybrid_rrf_rerank`), and `top_k`. Without a saved index the API searches the offline eval corpus. Real `BAAI/bge-m3` and `BAAI/bge-reranker-v2-m3` weights are optional: `pip install -e ".[retrieval]"` and set `ALLOW_REAL_MODELS=true`.
+
+Offline evaluation on the excerpt corpus currently reports:
+
+| Mode | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR | nDCG@5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bm25_only | 0.420 | 0.630 | 0.690 | 0.740 | 0.623 | 0.688 |
+| dense_only | 0.450 | 0.720 | 0.870 | 0.993 | 0.698 | 0.840 |
+| hybrid_rrf | 0.460 | 0.700 | 0.870 | 0.993 | 0.702 | 0.843 |
+| hybrid_rrf_rerank | 0.490 | 0.690 | 0.840 | 0.993 | 0.728 | 0.835 |
+
+These numbers use the offline hash embeddings and lexical reranker, not the full bge-m3 models. Hybrid RRF + rerank currently gives the best Recall@1 and MRR on this set.
 
 Run the same checks CI runs:
 
@@ -160,8 +188,8 @@ A grounded answer without citations is rejected by the schema. An abstention can
 | Phase | Outcome |
 | --- | --- |
 | **0 — Foundation** | Repo layout, Dockerized Postgres/pgvector, schema, source registry, API contracts, CI |
-| **1 — Data** (this change) | CELLAR Formex/XHTML ingest, BG PDF/DOCX parsers, versions and references |
-| **2 — Retrieval** | Structure-aware chunks, bge-m3 embeddings, hybrid + RRF, reranker, first golden set |
+| **1 — Data** | CELLAR Formex/XHTML ingest, BG PDF/DOCX parsers, versions and references |
+| **2 — Retrieval** (this change) | Structure-aware chunks, bge-m3 embeddings, hybrid + RRF, reranker, first golden set |
 | **3 — Answers** | Query pipeline, structured generation, citation checks, abstention |
 | **4 — UI and tracing** | Bilingual interface, citation display, Langfuse/OpenTelemetry, version refresh |
 | **5 — Evaluation** | 100–150 question golden set, published metrics, CI regression gates |
