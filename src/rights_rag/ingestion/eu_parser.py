@@ -121,12 +121,16 @@ def extract_formex_xml(payload: bytes) -> bytes:
         names = [
             name
             for name in archive.namelist()
-            if name.lower().endswith(".xml") and not name.lower().endswith(".doc.xml")
+            if name.lower().endswith(".xml") and not _is_formex_sidecar(name)
         ]
         if not names:
             raise EuParseError("Formex ZIP does not contain an XML act")
-        preferred = sorted(names, key=lambda name: (name.lower().endswith(".doc.xml"), len(name)))
-        return archive.read(preferred[0])
+        ranked = sorted(names, key=_formex_member_rank)
+        for name in ranked:
+            payload_xml = archive.read(name)
+            if _looks_like_formex_act(payload_xml):
+                return payload_xml
+        return archive.read(ranked[0])
 
 
 def parse_formex(xml_payload: bytes, *, language: LanguageCode) -> list[ParsedProvision]:
@@ -367,9 +371,7 @@ def _add_formex_lists(
     parent_key: str,
 ) -> None:
     for lst in node.iter():
-        if _local(lst) != "LIST":
-            continue
-        if lst.getparent() is not None and _local(lst.getparent()) == "LIST":
+        if _local(lst) != "LIST" or not _is_article_level_list(lst, node):
             continue
         for item in lst:
             if _local(item) != "ITEM":
@@ -391,14 +393,15 @@ def _add_formex_lists(
                     parent_key=parent_key,
                     subdivision_kind="point",
                 )
-                _add_nested_letters(
-                    item,
-                    builder,
-                    article=article,
-                    paragraph=paragraph,
-                    point=point,
-                    parent_key=key,
-                )
+                if not _inside_quotation(item):
+                    _add_nested_letters(
+                        item,
+                        builder,
+                        article=article,
+                        paragraph=paragraph,
+                        point=point,
+                        parent_key=key,
+                    )
             elif letter_match:
                 letter = letter_match.group("letter")
                 key = provision_key(article=article, paragraph=paragraph, letter=letter)
@@ -423,8 +426,19 @@ def _add_nested_letters(
     parent_key: str,
 ) -> None:
     for lst in node.iter():
-        if _local(lst) != "LIST":
+        if _local(lst) != "LIST" or _inside_quotation(lst):
             continue
+        parent = lst.getparent()
+        nested_article = False
+        current = lst
+        while current is not None and current is not node:
+            if _local(current) == "ARTICLE":
+                nested_article = True
+                break
+            current = current.getparent()
+        if nested_article:
+            continue
+        _ = parent
         for item in lst:
             if _local(item) != "ITEM":
                 continue
@@ -1065,6 +1079,45 @@ def _is_top_level_article_id(node_id: str) -> bool:
     return bool(re.fullmatch(r"art_\d+[A-Za-zА-Яа-я]?", node_id))
 
 
+def _is_formex_sidecar(name: str) -> bool:
+    lowered = name.lower()
+    return (
+        lowered.endswith(".doc.xml")
+        or lowered.endswith(".doc.fmx.xml")
+        or lowered.endswith(".toc.fmx.xml")
+        or ".toc." in lowered
+    )
+
+
+def _formex_member_rank(name: str) -> tuple[int, int, str]:
+    lowered = name.lower()
+    annex = 1 if "annex" in lowered or ".004" in lowered else 0
+    return (annex, len(name), name)
+
+
+def _looks_like_formex_act(payload: bytes) -> bool:
+    head = payload[:400].upper()
+    return b"<ACT" in head or b"<CONS.ACT" in head
+
+
+def _inside_quotation(node: etree._Element) -> bool:
+    current = node.getparent()
+    while current is not None:
+        if _local(current) in {"QUOT.S", "QUOT.START"}:
+            return True
+        current = current.getparent()
+    return False
+
+
+def _is_article_level_list(lst: etree._Element, root: etree._Element) -> bool:
+    current = lst.getparent()
+    while current is not None and current is not root:
+        if _local(current) in {"ITEM", "QUOT.S", "ARTICLE"}:
+            return False
+        current = current.getparent()
+    return not _inside_quotation(lst)
+
+
 def _division_title(node: etree._Element) -> str:
     title = _child_local(node, "TITLE")
     if title is None:
@@ -1086,9 +1139,13 @@ def _division_heading(node: etree._Element) -> str | None:
 
 def _formex_block_text(node: etree._Element) -> str:
     parts: list[str] = []
+    if node.text and node.text.strip():
+        parts.append(collapse_inline(node.text))
     for child in node:
         name = _local(child)
         if not name or name in {"NO.PARAG", "TI.ART", "STI.ART"}:
+            if child.tail and child.tail.strip():
+                parts.append(collapse_inline(child.tail))
             continue
         if name == "LIST":
             for item in child:
@@ -1096,10 +1153,14 @@ def _formex_block_text(node: etree._Element) -> str:
                     continue
                 marker, text = _formex_item_parts(item)
                 parts.append(f"{marker} {text}".strip())
+            if child.tail and child.tail.strip():
+                parts.append(collapse_inline(child.tail))
             continue
         text = collapse_inline(_element_text(child))
         if text:
             parts.append(text)
+        if child.tail and child.tail.strip():
+            parts.append(collapse_inline(child.tail))
     if not parts:
         text = collapse_inline(_element_text(node))
         no_parag = _child_local(node, "NO.PARAG")
@@ -1108,7 +1169,13 @@ def _formex_block_text(node: etree._Element) -> str:
             if text.startswith(marker):
                 text = text[len(marker) :].strip()
         return text
-    return normalize_space("\n".join(parts))
+    text = normalize_space("\n".join(parts))
+    no_parag = _child_local(node, "NO.PARAG")
+    if no_parag is not None:
+        marker = collapse_inline(_element_text(no_parag))
+        if text.startswith(marker):
+            text = text[len(marker) :].strip()
+    return text
 
 
 def _formex_item_parts(item: etree._Element) -> tuple[str, str]:

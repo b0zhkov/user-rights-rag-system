@@ -156,9 +156,7 @@ ORDER BY ?celex
             headers={"Accept": "application/sparql-results+json"},
         )
         if response.status_code >= 400:
-            raise CellarError(
-                f"CELLAR SPARQL failed for {base_celex}: HTTP {response.status_code}"
-            )
+            raise CellarError(f"CELLAR SPARQL failed for {base_celex}: HTTP {response.status_code}")
         payload = response.json()
         versions = [
             binding["celex"]["value"]
@@ -288,9 +286,7 @@ ORDER BY ?celex
             "content_type": content_type,
             "bytes": len(payload),
         }
-        meta_path.write_text(
-            json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8"
-        )
+        meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
         return CellarFetchResult(
             celex=celex,
             language=language,
@@ -327,6 +323,16 @@ def consolidated_prefix(base_celex: str) -> str:
     if len(base_celex) >= 6 and base_celex[0] == "3":
         return "0" + base_celex[1:]
     return base_celex
+
+
+def original_celex_from_consolidated(celex: str) -> str | None:
+    """Map 02004R0261-20050217 to the original act CELEX 32004R0261."""
+    if not celex.startswith("0") or "-" not in celex:
+        return None
+    stem = celex.split("-", 1)[0]
+    if len(stem) < 2:
+        return None
+    return "3" + stem[1:]
 
 
 def cellar_client_from_registry(

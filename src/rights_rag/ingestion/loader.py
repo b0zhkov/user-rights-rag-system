@@ -9,7 +9,12 @@ from pathlib import Path
 
 from rights_rag.config import get_settings
 from rights_rag.ingestion.bg_parser import parse_bg_file
-from rights_rag.ingestion.cellar import CellarClient, CellarError, cellar_client_from_registry
+from rights_rag.ingestion.cellar import (
+    CellarClient,
+    CellarError,
+    cellar_client_from_registry,
+    original_celex_from_consolidated,
+)
 from rights_rag.ingestion.eu_parser import parse_eu_payload
 from rights_rag.ingestion.models import ParsedDocument
 from rights_rag.ingestion.store import (
@@ -127,8 +132,27 @@ def _ingest_eu(
                 if not allowed:
                     continue
                 for language in document.languages:
+                    fallback_note = None
                     try:
                         fetched = client.fetch_act(celex, language, refresh=refresh)
+                        source_celex = celex
+                    except CellarError as exc:
+                        fallback = original_celex_from_consolidated(celex)
+                        if fallback is None:
+                            errors.append(f"{celex} [{language}]: {exc}")
+                            continue
+                        try:
+                            fetched = client.fetch_act(fallback, language, refresh=refresh)
+                            source_celex = fallback
+                            fallback_note = (
+                                f"CELLAR has no {language} stream for {celex}; "
+                                f"text taken from original act {fallback}."
+                            )
+                            errors.append(f"{celex} [{language}]: {fallback_note}")
+                        except CellarError as fallback_exc:
+                            errors.append(f"{celex} [{language}]: {exc}; fallback: {fallback_exc}")
+                            continue
+                    try:
                         parsed.append(
                             parse_eu_payload(
                                 fetched.payload,
@@ -140,19 +164,22 @@ def _ingest_eu(
                                 title_bg=document.title_bg,
                                 title_en=document.title_en,
                                 domains=list(document.domains),
-                                source_url=client.resource_url(celex),
+                                source_url=client.resource_url(source_celex),
                                 retrieved_at=fetched.retrieved_at,
                                 valid_from=version.valid_from,
                                 is_in_force=version.in_force,
                                 applies_from_note=_applies_note(
-                                    version.applies_from, version.notes
+                                    version.applies_from,
+                                    " ".join(
+                                        part for part in [version.notes, fallback_note] if part
+                                    ),
                                 ),
                                 content_format=fetched.content_format,
                                 storage_path=str(fetched.storage_path),
                                 sha256=fetched.sha256,
                             )
                         )
-                    except (CellarError, ValueError) as exc:
+                    except ValueError as exc:
                         errors.append(f"{celex} [{language}]: {exc}")
     finally:
         if owns_client:

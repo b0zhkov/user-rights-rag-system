@@ -33,9 +33,7 @@ class Settings(BaseSettings):
     sources_path: Path = Field(default_factory=lambda: _repo_root() / "data/sources/sources.yml")
     raw_data_path: Path = Field(default_factory=lambda: _repo_root() / "data/raw")
 
-    cellar_user_agent: str = (
-        "rights-rag/0.1 (legal research ingestion; +https://github.com/b0zhkov/user-rights-rag-system)"
-    )
+    cellar_user_agent: str = "rights-rag/0.1 (legal research ingestion; +https://github.com/b0zhkov/user-rights-rag-system)"
     cellar_timeout_seconds: float = 60.0
     cellar_max_retries: int = 4
     cellar_request_pause_seconds: float = 0.4
