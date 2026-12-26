@@ -1,4 +1,4 @@
-"""Command-line entry point for serving the API and running ingestion."""
+"""Command-line entry point for serving the API, retrieval, and grounded Q&A."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from rights_rag.config import get_settings
 from rights_rag.db.session import session_scope
 from rights_rag.ingestion.loader import IngestError, ingest
 from rights_rag.ingestion.store import PostgresLegalStore
+from rights_rag.qa.service import ask as run_ask
 from rights_rag.retrieval.embeddings import get_embedding_provider
 from rights_rag.retrieval.index import (
     build_retriever,
@@ -25,6 +26,7 @@ from rights_rag.retrieval.lexical import detect_language
 from rights_rag.retrieval.models import SearchQuery
 from rights_rag.retrieval.postgres import documents_from_session, index_session
 from rights_rag.retrieval.service import load_default_retriever
+from rights_rag.schemas.ask import AskRequest
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -128,6 +130,35 @@ def main(argv: list[str] | None = None) -> None:
         "--as-of", help="ISO date for the version in force, e.g. 2026-12-26."
     )
     search_parser.set_defaults(func=_search)
+
+    ask_parser = subparsers.add_parser(
+        "ask",
+        help="Answer an everyday legal question with verified citations",
+    )
+    ask_parser.add_argument("question", help="Everyday question in Bulgarian or English.")
+    ask_parser.add_argument("--language", choices=("bg", "en"))
+    ask_parser.add_argument(
+        "--domain", choices=("consumer", "air_passenger", "personal_data", "labour")
+    )
+    ask_parser.add_argument(
+        "--mode",
+        choices=("bm25_only", "dense_only", "hybrid_rrf", "hybrid_rrf_rerank"),
+        default="hybrid_rrf",
+    )
+    ask_parser.add_argument("--top-k", type=int, default=8)
+    ask_parser.add_argument(
+        "--extractive",
+        action="store_true",
+        help="Force the deterministic grounded fallback even if an LLM key is set.",
+    )
+    ask_parser.add_argument(
+        "--clarify",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Optional clarification, e.g. purchase_channel=online.",
+    )
+    ask_parser.set_defaults(func=_ask)
 
     args = parser.parse_args(argv)
     args.func(args)
@@ -265,6 +296,27 @@ def _search(args: argparse.Namespace) -> None:
             indent=2,
         )
     )
+
+
+def _ask(args: argparse.Namespace) -> None:
+    clarifications: dict[str, str] = {}
+    for value in args.clarify:
+        if "=" not in value:
+            raise SystemExit(f"invalid --clarify value {value!r}; expected KEY=VALUE")
+        key, raw = value.split("=", 1)
+        clarifications[key] = raw
+    response = run_ask(
+        AskRequest(
+            question=args.question,
+            language=args.language,
+            domain=args.domain,
+            clarifications=clarifications,
+            mode=args.mode,
+            top_k=args.top_k,
+            force_extractive=bool(args.extractive),
+        )
+    )
+    print(json.dumps(response.model_dump(mode="json"), ensure_ascii=False, indent=2))
 
 
 def _parse_bg_files(values: list[str]) -> dict[str, Path]:

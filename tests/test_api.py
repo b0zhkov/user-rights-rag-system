@@ -11,7 +11,7 @@ def test_health_returns_ok(client: TestClient) -> None:
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["service"] == "rights-rag"
-    assert payload["phase"] == "retrieval"
+    assert payload["phase"] == "answers"
     assert payload["version"]
 
 

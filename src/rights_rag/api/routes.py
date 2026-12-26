@@ -3,7 +3,9 @@
 from fastapi import APIRouter, HTTPException
 
 from rights_rag import __version__
+from rights_rag.qa.service import ask as run_ask
 from rights_rag.retrieval.service import search as run_search
+from rights_rag.schemas.ask import AskRequest, AskResponse
 from rights_rag.schemas.health import HealthResponse
 from rights_rag.schemas.search import SearchRequest, SearchResponse
 from rights_rag.schemas.sources import SourcesResponse
@@ -36,5 +38,13 @@ def list_sources() -> SourcesResponse:
 def search_provisions(request: SearchRequest) -> SearchResponse:
     try:
         return run_search(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/ask", response_model=AskResponse)
+def ask_question(request: AskRequest) -> AskResponse:
+    try:
+        return run_ask(request)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
