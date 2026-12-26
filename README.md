@@ -69,6 +69,10 @@ Without Postgres or model weights, the API loads the bundled excerpt corpus in `
 
 **Strict post-generation citation verification.** Every citation is checked for act, article, paragraph, and quote overlap against the retrieved parent provisions. Fabricated citations are removed. If none remain, or the question is out of scope, the system abstains. A fluent answer without a verified citation is rejected by the schema.
 
+**Claim-level numeric checks.** After citation matching, rights and obligations are scanned for durations, money amounts, and distances in Bulgarian and English (`14 дни` / `14 days`, `250 евро` / `EUR 250`, `1500 км` / `1500 kilometres`). A claim must appear in a cited or retrieved parent provision. Unsupported numbers are dropped; if nothing grounded remains, the system abstains.
+
+**Multi-turn follow-ups.** `POST /ask` accepts a bounded `conversation_history`. Short clarifications such as “I bought it online 10 days ago” are merged with the prior user question before classification and retrieval, so the same clarifying question is not asked again. `GET /traces` stores only the turn count, never the history text.
+
 **Extractive fallback when no LLM key is set.** `LLM_API_BASE`, `LLM_API_KEY`, and `LLM_MODEL` enable any OpenAI-compatible chat API. Empty values keep CI and the public demo offline and deterministic.
 
 **CELLAR, not EUR-Lex HTML scraping.** Consolidated EUR-Lex pages returned a bot challenge during the 26 December 2026 check. CELLAR served BG/EN Formex and XHTML without registration.
@@ -107,7 +111,7 @@ Or with Docker Compose, which also starts Postgres/pgvector:
 docker compose up --build
 ```
 
-The UI is bilingual, ships six curated sample questions, renders structured answer cards, and exposes a Sources & Versions drawer plus a pipeline-trace inspector. `GET /traces` returns the last 50 anonymized request traces.
+The UI is bilingual, ships six curated sample questions, renders structured answer cards, keeps a short conversation thread with a **New conversation / Нов разговор** reset, and exposes a Sources & Versions drawer plus a pipeline-trace inspector. `GET /traces` returns the last 50 anonymized request traces.
 
 Useful endpoints:
 
@@ -209,7 +213,7 @@ rights-rag check-updates --offline
 
 **Stale official copies.** The GLI Labour Code PDF lagged the IISDA copy during the source check. Version dates are stored and shown so answers can cite the text they actually used.
 
-**Colloquial questions hide decisive facts.** “Can I return the goods?” needs a purchase-channel clarification. The UI turns those clarifying questions into clickable chips instead of hoping the user will rewrite the prompt.
+**Colloquial questions hide decisive facts.** “Can I return the goods?” needs a purchase-channel clarification. The UI turns those clarifying questions into clickable chips and sends the prior turns as `conversation_history`, instead of concatenating chip text onto a single stateless query.
 
 ## Repository layout
 
@@ -220,7 +224,7 @@ src/rights_rag/          Application package
   db/                    SQLAlchemy models for the core schema
   ingestion/             CELLAR client, EU/BG parsers, loader, freshness check
   retrieval/             Chunker, BM25/FTS, embeddings, hybrid RRF, reranker
-  qa/                    Query pipeline, grounded generator, citation verifier
+  qa/                    Query pipeline, numeric claim checks, generator, citation verifier
   observability/         Privacy-safe in-memory trace store
   schemas/               Pydantic contracts, including the structured answer
   sources/               YAML registry loader
@@ -250,8 +254,9 @@ A grounded answer without citations is rejected by the schema. An abstention can
 | **1 — Data** | CELLAR Formex/XHTML ingest, BG PDF/DOCX parsers, versions and references |
 | **2 — Retrieval** | Structure-aware chunks, bge-m3 embeddings, hybrid + RRF, reranker, first golden set |
 | **3 — Answers** | Query pipeline, structured generation, citation checks, abstention |
-| **4 — UI and tracing** (this change) | Bilingual interface, citation display, pipeline traces, version refresh |
+| **4 — UI and tracing** | Bilingual interface, citation display, pipeline traces, version refresh |
 | **5 — Evaluation** | 100–150 question golden set, published metrics, CI regression gates |
+| **Hardening step 1** (this change) | Claim-level numeric/deadline checks and multi-turn conversation context |
 
 ## Legal notice
 
