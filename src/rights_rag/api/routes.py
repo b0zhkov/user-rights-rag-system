@@ -3,7 +3,9 @@
 from fastapi import APIRouter, HTTPException
 
 from rights_rag import __version__
+from rights_rag.retrieval.service import search as run_search
 from rights_rag.schemas.health import HealthResponse
+from rights_rag.schemas.search import SearchRequest, SearchResponse
 from rights_rag.schemas.sources import SourcesResponse
 from rights_rag.sources.loader import SourceRegistryError, load_source_registry
 
@@ -28,3 +30,11 @@ def list_sources() -> SourcesResponse:
         sources=registry.sources,
         cellar=registry.cellar,
     )
+
+
+@router.post("/search", response_model=SearchResponse)
+def search_provisions(request: SearchRequest) -> SearchResponse:
+    try:
+        return run_search(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

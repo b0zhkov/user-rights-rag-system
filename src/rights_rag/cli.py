@@ -8,9 +8,23 @@ import sys
 from pathlib import Path
 
 from rights_rag.api.app import run as run_api
+from rights_rag.config import get_settings
 from rights_rag.db.session import session_scope
 from rights_rag.ingestion.loader import IngestError, ingest
 from rights_rag.ingestion.store import PostgresLegalStore
+from rights_rag.retrieval.embeddings import get_embedding_provider
+from rights_rag.retrieval.index import (
+    build_retriever,
+    index_jsonl,
+    load_index,
+    load_parsed_jsonl,
+    retriever_from_chunks,
+    save_index,
+)
+from rights_rag.retrieval.lexical import detect_language
+from rights_rag.retrieval.models import SearchQuery
+from rights_rag.retrieval.postgres import documents_from_session, index_session
+from rights_rag.retrieval.service import load_default_retriever
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -65,6 +79,56 @@ def main(argv: list[str] | None = None) -> None:
     )
     ingest_parser.set_defaults(func=_ingest)
 
+    index_parser = subparsers.add_parser(
+        "index",
+        help="Chunk parsed provisions and build a retrieval index",
+    )
+    index_parser.add_argument(
+        "--jsonl",
+        type=Path,
+        help="Parsed Phase 1 JSONL export to chunk and index.",
+    )
+    index_parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/index/chunks.json"),
+        help="Where to write the in-memory chunk index.",
+    )
+    index_parser.add_argument(
+        "--database",
+        action="store_true",
+        help="Read provisions from PostgreSQL and write chunk rows with FTS/vectors.",
+    )
+    index_parser.add_argument(
+        "--provider",
+        default="hash",
+        help="Embedding provider: hash (offline) or bge-m3.",
+    )
+    index_parser.set_defaults(func=_index)
+
+    search_parser = subparsers.add_parser("search", help="Search indexed legal provisions")
+    search_parser.add_argument("query", help="Everyday question in Bulgarian or English.")
+    search_parser.add_argument(
+        "--index", type=Path, help="Chunk index JSON produced by rights-rag index."
+    )
+    search_parser.add_argument(
+        "--jsonl", type=Path, help="Parsed JSONL corpus to search without a saved index."
+    )
+    search_parser.add_argument(
+        "--mode",
+        choices=("bm25_only", "dense_only", "hybrid_rrf", "hybrid_rrf_rerank"),
+        default="hybrid_rrf",
+    )
+    search_parser.add_argument("--language", choices=("bg", "en"))
+    search_parser.add_argument(
+        "--domain", choices=("consumer", "air_passenger", "personal_data", "labour")
+    )
+    search_parser.add_argument("--top-k", type=int, default=5)
+    search_parser.add_argument(
+        "--as-of", help="ISO date for the version in force, e.g. 2026-12-26."
+    )
+    search_parser.set_defaults(func=_search)
+
     args = parser.parse_args(argv)
     args.func(args)
 
@@ -115,6 +179,92 @@ def _ingest(args: argparse.Namespace) -> None:
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     if result.errors and not result.documents:
         raise SystemExit(1)
+
+
+def _index(args: argparse.Namespace) -> None:
+    settings = get_settings()
+    allow_real = args.provider not in {"hash", "offline"}
+    if args.database:
+        embedder = get_embedding_provider(args.provider, allow_real_model=allow_real)
+        with session_scope() as session:
+            written = index_session(session, embedder)
+        print(json.dumps({"chunks_written": written, "backend": "postgresql"}, indent=2))
+        return
+
+    if args.jsonl:
+        chunks = index_jsonl(args.jsonl, output_path=args.output)
+    else:
+        try:
+            with session_scope() as session:
+                documents = documents_from_session(session)
+        except Exception as exc:
+            raise SystemExit(
+                "no --jsonl provided and PostgreSQL is unavailable; "
+                "pass --jsonl from rights-rag ingest --jsonl"
+            ) from exc
+        retriever = build_retriever(
+            documents,
+            embedding_provider=args.provider,
+            allow_real_models=allow_real or settings.allow_real_models,
+        )
+        chunks = retriever.chunks
+        save_index(chunks, args.output)
+    print(
+        json.dumps(
+            {
+                "chunks": len(chunks),
+                "output": str(args.output),
+                "provider": args.provider,
+            },
+            indent=2,
+        )
+    )
+
+
+def _search(args: argparse.Namespace) -> None:
+    if args.index:
+        retriever = retriever_from_chunks(load_index(args.index))
+    elif args.jsonl:
+        retriever = build_retriever(load_parsed_jsonl(args.jsonl))
+    else:
+        retriever = load_default_retriever()
+    language = args.language or detect_language(args.query)
+    as_of = None
+    if args.as_of:
+        from datetime import date
+
+        as_of = date.fromisoformat(args.as_of)
+    hits = retriever.search(
+        SearchQuery(
+            text=args.query,
+            language=language,
+            domain=args.domain,
+            as_of=as_of,
+            top_k=args.top_k,
+            mode=args.mode,
+        )
+    )
+    payload = [
+        {
+            "rank": hit.rank,
+            "score": round(hit.score, 6),
+            "act": hit.chunk.act_title,
+            "article": hit.chunk.article,
+            "paragraph": hit.chunk.paragraph,
+            "breadcrumb": hit.chunk.breadcrumb,
+            "version": hit.chunk.version_label,
+            "matched_text": hit.matched_text,
+            "parent_text": hit.parent_text,
+        }
+        for hit in hits
+    ]
+    print(
+        json.dumps(
+            {"query": args.query, "language": language, "hits": payload},
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
 
 
 def _parse_bg_files(values: list[str]) -> dict[str, Path]:

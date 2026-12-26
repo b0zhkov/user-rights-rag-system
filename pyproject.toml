@@ -35,6 +35,10 @@ dev = [
     "httpx2>=2.0",
     "ruff>=0.8",
 ]
+retrieval = [
+    "FlagEmbedding>=1.2",
+    "sentence-transformers>=3.0",
+]
 
 [project.scripts]
 rights-rag = "rights_rag.cli:main"
@@ -48,14 +52,14 @@ packages = ["src/rights_rag"]
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 addopts = ["-q", "--strict-markers"]
 filterwarnings = ["error"]
 
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "eval"]
 extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]

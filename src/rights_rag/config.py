@@ -40,6 +40,12 @@ class Settings(BaseSettings):
 
     embedding_model: str = "BAAI/bge-m3"
     embedding_dimensions: int = 1024
+    reranker_model: str = "BAAI/bge-reranker-v2-m3"
+    embedding_provider: str = "hash"
+    reranker_provider: str = "lexical"
+    allow_real_models: bool = False
+    retrieval_index_path: Path | None = None
+    retrieval_jsonl_path: Path | None = None
 
 
 @lru_cache(maxsize=1)
