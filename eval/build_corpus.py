@@ -174,9 +174,12 @@ def eu_consumer_en() -> ParsedDocument:
             [
                 (
                     "1",
-                    "The consumer shall send back the goods or hand them over to the trader without"
-                    "undue delay and in any event not later than 14 days from the day on which he "
-                    "has communicated his decision to withdraw from the contract to the trader.",
+                    "The consumer shall send back the goods or hand them over to the trader "
+                    "without undue delay and in any event not later than 14 days from the day "
+                    "on which he "
+                    "has communicated his decision to withdraw from the contract to the trader. "
+                    "The consumer shall bear the direct cost of returning the goods unless the "
+                    "trader has agreed to bear them.",
                 )
             ],
         ),
@@ -262,7 +265,9 @@ def eu_consumer_bg() -> ParsedDocument:
                     "1",
                     "Потребителят връща стоките или ги предава на търговеца без неоправдано "
                     "забавяне и във всички случаи не по-късно от 14 дни от деня, в който е съобщил "
-                    "на търговеца решението си да се откаже от договора.",
+                    "на търговеца решението си да се откаже от договора. Потребителят поема "
+                    "преките разходи за връщане на стоките, освен когато търговецът е приел да "
+                    "ги поеме.",
                 )
             ],
         ),
@@ -629,6 +634,19 @@ def gdpr(language: str) -> ParsedDocument:
                 ],
             ),
             (
+                "12",
+                "Transparent information, communication and modalities for the exercise of the "
+                "rights of the data subject",
+                [
+                    (
+                        "3",
+                        "The controller shall provide information on action taken on a request "
+                        "under Articles 15 to 22 to the data subject without undue delay and in "
+                        "any event within one month of receipt of the request.",
+                    )
+                ],
+            ),
+            (
                 "15",
                 "Right of access by the data subject",
                 [
@@ -717,6 +735,20 @@ def gdpr(language: str) -> ParsedDocument:
                         "Субектът на данни има право по всяко време да оттегли своето съгласие. "
                         "Оттеглянето на съгласието не засяга законосъобразността на обработването, "
                         "основано на съгласие преди неговото оттегляне.",
+                    )
+                ],
+            ),
+            (
+                "12",
+                "Прозрачна информация, комуникация и условия за упражняването на правата на "
+                "субекта на данни",
+                [
+                    (
+                        "3",
+                        "Администраторът предоставя на субекта на данни информация относно "
+                        "действията, предприети във връзка с искане по членове 15—22, без "
+                        "неоправдано забавяне и във всички случаи в срок от един месец от "
+                        "получаване на искането.",
                     )
                 ],
             ),
