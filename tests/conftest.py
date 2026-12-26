@@ -11,6 +11,7 @@ from rights_rag.constants import (
     AI_TRANSPARENCY_EN,
     DISCLAIMER_EN,
 )
+from rights_rag.observability.traces import reset_trace_store
 from rights_rag.schemas.answer import Citation, StructuredAnswer
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -20,8 +21,10 @@ SOURCES_PATH = REPO_ROOT / "data" / "sources" / "sources.yml"
 @pytest.fixture(autouse=True)
 def _clear_settings_cache() -> None:
     get_settings.cache_clear()
+    reset_trace_store()
     yield
     get_settings.cache_clear()
+    reset_trace_store()
 
 
 @pytest.fixture

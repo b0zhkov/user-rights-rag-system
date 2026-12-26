@@ -20,9 +20,16 @@ class AskRequest(BaseModel):
     force_extractive: bool = False
 
 
+class ClarifyingPrompt(BaseModel):
+    id: str
+    question: str
+    options: list[str] = Field(default_factory=list)
+
+
 class AskTrace(BaseModel):
     language: LanguageCode
     domain: str
+    original_query: str = ""
     rewritten_query: str
     retrieval_mode: RetrievalMode
     generator_mode: str
@@ -37,3 +44,7 @@ class AskResponse(BaseModel):
     question: str
     answer: StructuredAnswer
     trace: AskTrace
+    clarifying: list[ClarifyingPrompt] = Field(
+        default_factory=list,
+        description="Structured clarifying questions with clickable options for the demo UI.",
+    )

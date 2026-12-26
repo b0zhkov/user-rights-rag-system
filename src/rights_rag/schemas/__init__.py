@@ -6,16 +6,18 @@ from rights_rag.schemas.answer import (
     RightsStatement,
     StructuredAnswer,
 )
-from rights_rag.schemas.ask import AskRequest, AskResponse, AskTrace
+from rights_rag.schemas.ask import AskRequest, AskResponse, AskTrace, ClarifyingPrompt
 from rights_rag.schemas.health import HealthResponse
 from rights_rag.schemas.search import SearchHitResponse, SearchRequest, SearchResponse
 from rights_rag.schemas.sources import SourcesResponse
+from rights_rag.schemas.traces import TraceRecord, TracesResponse
 
 __all__ = [
     "AskRequest",
     "AskResponse",
     "AskTrace",
     "Citation",
+    "ClarifyingPrompt",
     "HealthResponse",
     "ObligationDeadline",
     "RightsStatement",
@@ -24,4 +26,6 @@ __all__ = [
     "SearchResponse",
     "SourcesResponse",
     "StructuredAnswer",
+    "TraceRecord",
+    "TracesResponse",
 ]
