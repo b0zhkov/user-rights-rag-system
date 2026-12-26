@@ -1,5 +1,6 @@
 """Pydantic schemas for API requests and responses."""
 
+from rights_rag.legal.cross_references import NationalReference
 from rights_rag.schemas.answer import (
     Citation,
     ObligationDeadline,
@@ -26,6 +27,7 @@ __all__ = [
     "ClarifyingPrompt",
     "ConversationTurn",
     "HealthResponse",
+    "NationalReference",
     "ObligationDeadline",
     "RightsStatement",
     "SearchHitResponse",
