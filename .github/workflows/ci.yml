@@ -36,13 +36,25 @@ jobs:
           SOURCES_PATH: data/sources/sources.yml
 
       - name: Retrieval evaluation
-        run: python eval/retrieval.py
+        run: >
+          python eval/retrieval.py
+          --min-recall-at-10 0.95
+          --min-mrr 0.70
+          --min-ndcg-at-5 0.80
+          --json-out /tmp/retrieval-eval.json
         env:
           APP_ENV: test
           SOURCES_PATH: data/sources/sources.yml
 
       - name: Generation evaluation
-        run: python eval/generation.py
+        run: >
+          python eval/generation.py
+          --min-citation-precision 1.0
+          --max-fabricated-citations 0
+          --min-abstention-accuracy 1.0
+          --min-obligations-presence 1.0
+          --min-clarification-accuracy 1.0
+          --json-out /tmp/generation-eval.json
         env:
           APP_ENV: test
           SOURCES_PATH: data/sources/sources.yml
