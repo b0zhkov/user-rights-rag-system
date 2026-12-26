@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ACT>
+  <TITLE>Регламент (ЕС) 2016/679</TITLE>
+  <ENACTING.TERMS>
+    <DIVISION>
+      <TITLE>
+        <TI><P>ГЛАВА I</P></TI>
+        <STI><P>Общи разпоредби</P></STI>
+      </TITLE>
+      <ARTICLE IDENTIFIER="001">
+        <TI.ART>Член 1</TI.ART>
+        <STI.ART>Предмет и цели</STI.ART>
+        <PARAG IDENTIFIER="001.001">
+          <NO.PARAG>1.</NO.PARAG>
+          <ALINEA>С настоящия регламент се определят правилата по отношение на защитата на физическите лица във връзка с обработването на лични данни.</ALINEA>
+        </PARAG>
+        <PARAG IDENTIFIER="001.002">
+          <NO.PARAG>2.</NO.PARAG>
+          <ALINEA>С настоящия регламент се защитават основни права и свободи на физическите лица.</ALINEA>
+        </PARAG>
+      </ARTICLE>
+    </DIVISION>
+    <DIVISION>
+      <TITLE>
+        <TI><P>ГЛАВА III</P></TI>
+        <STI><P>Права на субекта на данни</P></STI>
+      </TITLE>
+      <DIVISION>
+        <TITLE>
+          <TI><P>Раздел 3</P></TI>
+          <STI><P>Коригиране и изтриване</P></STI>
+        </TITLE>
+        <ARTICLE IDENTIFIER="017">
+          <TI.ART>Член 17</TI.ART>
+          <STI.ART>Право на изтриване (право да бъдеш забравен)</STI.ART>
+          <PARAG IDENTIFIER="017.001">
+            <NO.PARAG>1.</NO.PARAG>
+            <ALINEA>
+              <P>Субектът на данни има правото да поиска от администратора изтриване на свързаните с него лични данни, когато е приложимо някое от посочените по-долу основания:</P>
+              <LIST TYPE="alpha">
+                <ITEM>
+                  <NP>
+                    <NO.P>а)</NO.P>
+                    <TXT>личните данни повече не са необходими за целите, за които са били събрани;</TXT>
+                  </NP>
+                </ITEM>
+                <ITEM>
+                  <NP>
+                    <NO.P>б)</NO.P>
+                    <TXT>субектът на данните оттегля своето съгласие съгласно член 6, параграф 1, буква а);</TXT>
+                  </NP>
+                </ITEM>
+              </LIST>
+            </ALINEA>
+          </PARAG>
+          <PARAG IDENTIFIER="017.002">
+            <NO.PARAG>2.</NO.PARAG>
+            <ALINEA>Когато администраторът е направил личните данни обществено достояние и е задължен съгласно параграф 1 да изтрие личните данни, той предприема разумни стъпки.</ALINEA>
+          </PARAG>
+        </ARTICLE>
+      </DIVISION>
+    </DIVISION>
+  </ENACTING.TERMS>
+</ACT>
