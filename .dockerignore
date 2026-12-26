@@ -15,3 +15,6 @@ weights
 .cache
 htmlcov
 .coverage
+eval/reports
+docs
+tests/test_*.py

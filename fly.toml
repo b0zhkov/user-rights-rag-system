@@ -1,0 +1,35 @@
+app = "user-rights-rag-system"
+primary_region = "ams"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  APP_ENV = "production"
+  PORT = "8000"
+  API_HOST = "0.0.0.0"
+  EMBEDDING_PROVIDER = "hash"
+  RERANKER_PROVIDER = "lexical"
+  ALLOW_REAL_MODELS = "false"
+  SOURCES_PATH = "/app/data/sources/sources.yml"
+  RETRIEVAL_JSONL_PATH = "/app/eval/corpus/mvp_retrieval_corpus.jsonl"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "2s"
+    grace_period = "25s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

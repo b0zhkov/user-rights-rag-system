@@ -28,6 +28,8 @@ services:
         required: false
     environment:
       APP_ENV: ${APP_ENV:-production}
+      PORT: "8000"
+      API_PORT: "8000"
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rights}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-rights_rag}
       SOURCES_PATH: /app/data/sources/sources.yml
       RETRIEVAL_JSONL_PATH: /app/eval/corpus/mvp_retrieval_corpus.jsonl
@@ -39,7 +41,6 @@ services:
       ALLOW_REAL_MODELS: ${ALLOW_REAL_MODELS:-false}
     ports:
       - "${API_PORT:-8000}:8000"
-    command: ["rights-rag", "serve", "--host", "0.0.0.0", "--port", "8000"]
 
 volumes:
   pgdata:

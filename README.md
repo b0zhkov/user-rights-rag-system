@@ -180,6 +180,16 @@ rights-rag ask "Искам да ми изтрият личните данни." 
 
 Real `BAAI/bge-m3` and `BAAI/bge-reranker-v2-m3` weights are optional: `pip install -e ".[retrieval]"` and set `ALLOW_REAL_MODELS=true`. Never commit real API keys.
 
+## Public Demo Deployment
+
+The Docker image starts the zero-key offline demo, runs as a non-root user, honours `PORT`, and exposes `GET /health`. Step-by-step instructions for Render, Fly.io, Hugging Face Spaces, and local Compose are in [`docs/deployment.md`](docs/deployment.md). Ready-to-use manifests:
+
+- [`render.yaml`](render.yaml) — Render Web Service blueprint
+- [`fly.toml`](fly.toml) — Fly.io app config with auto stop/start
+- [`deploy/hf-space/README.md`](deploy/hf-space/README.md) — Hugging Face Docker Space metadata (`app_port: 7860`)
+
+No paid API keys are required. Set `LLM_API_KEY` and `DATABASE_URL` only when you want live generation or pgvector.
+
 ## Benchmarks
 
 Offline retrieval evaluation (`python eval/retrieval.py`) on the 106-question golden set (53 BG / 53 EN) and excerpt corpus:
@@ -214,6 +224,31 @@ Offline generation evaluation (`python eval/generation.py`) on the 42-case Phase
 
 These generation numbers use the deterministic extractive fallback, not a live LLM. The set includes bilingual answers, out-of-scope abstentions, clarifying questions, multi-turn `conversation_history` follow-ups, prompt-injection and fabricated-article traps, and synthetic numeric-hallucination verifier checks.
 
+### Offline latency, memory, and cost baseline
+
+Measured with `python eval/benchmark_live.py --profile offline --json-out eval/reports/offline_baseline.json --md-out eval/reports/offline_baseline.md` on the fixture corpus (106 retrieval questions, 42 generation cases). Full artifact: [`eval/reports/offline_baseline.md`](eval/reports/offline_baseline.md).
+
+| Metric | Offline measured result |
+| --- | ---: |
+| Index build time (ms) | 29.116 |
+| Retrieval p50 (ms) | 3.409 |
+| Retrieval p95 (ms) | 4.633 |
+| End-to-end `/ask` p50 (ms) | 6.437 |
+| End-to-end `/ask` p95 (ms) | 9.257 |
+| Peak RSS memory (MB) | 49.871 |
+| Estimated USD / 1,000 queries | 0.0000 |
+
+These latency and memory numbers come from the deterministic hash embedder, lexical reranker, and extractive generator used by CI. Measure `BAAI/bge-m3`, `BAAI/bge-reranker-v2-m3`, and live-LLM latency on local hardware:
+
+```bash
+pip install -e ".[retrieval]"
+rights-rag benchmark --profile neural --json-out eval/reports/neural.json --md-out eval/reports/neural.md
+# live OpenAI-compatible LLM, after setting OPENAI_API_KEY or LLM_API_KEY:
+rights-rag benchmark --profile full --input-price-per-1m 0.15 --output-price-per-1m 0.60
+```
+
+`--corpus-mode processed` uses ingested CELLAR + IISDA JSONL under `data/processed/` when those files exist. `--profile neural` fails with an install hint if the optional retrieval extra is missing.
+
 CI fails the pull request when retrieval or generation metrics fall through the regression gates:
 
 ```bash
@@ -231,6 +266,7 @@ pytest
 python eval/retrieval.py --min-recall-at-10 0.95 --min-mrr 0.70 --min-ndcg-at-5 0.80
 python eval/generation.py --min-citation-precision 1.0 --max-fabricated-citations 0 \
   --min-abstention-accuracy 1.0 --min-obligations-presence 1.0 --min-clarification-accuracy 1.0
+python eval/benchmark_live.py --profile offline
 rights-rag check-updates --offline
 ```
 
@@ -264,7 +300,8 @@ src/rights_rag/          Application package
   sources/               YAML registry loader
 data/sources/            Codified MVP domains, verified sources, CELLAR snapshot
 data/cross_references.json  Verified EU article ↔ Bulgarian statute and authority mapping
-eval/                    Golden retrieval/generation questions and offline corpus
+eval/                    Golden retrieval/generation questions, offline corpus, live benchmark
+docs/deployment.md       Render, Fly.io, Hugging Face Spaces, and Compose instructions
 tests/                   Offline unit tests and parser fixtures
 ```
 
@@ -294,7 +331,8 @@ A grounded answer without citations is rejected by the schema. An abstention can
 | **5 — Evaluation** | 100–150 question golden set, published metrics, CI regression gates |
 | **Hardening step 1** | Claim-level numeric/deadline checks and multi-turn conversation context |
 | **Hardening step 2** | Retrieval tuning, 100+ BG/EN golden eval, adversarial cases, CI regression gates |
-| **Hardening step 3** (this change) | EU ↔ Bulgarian transposition mapping, national citations, and enforcement authorities |
+| **Hardening step 3** | EU ↔ Bulgarian transposition mapping, national citations, and enforcement authorities |
+| **Hardening step 4** (this change) | Real-model benchmark harness with latency/cost telemetry, plus public demo deployment packaging |
 
 ## Legal notice
 

@@ -39,7 +39,11 @@ def main(argv: list[str] | None = None) -> None:
         help="Run the FastAPI demo UI and API with uvicorn",
     )
     serve.add_argument("--host", help="Bind address. Defaults to API_HOST or 0.0.0.0.")
-    serve.add_argument("--port", type=int, help="Bind port. Defaults to API_PORT or 8000.")
+    serve.add_argument(
+        "--port",
+        type=int,
+        help="Bind port. Defaults to PORT, API_PORT, or 8000.",
+    )
     serve.add_argument(
         "--reload",
         action="store_true",
@@ -191,6 +195,39 @@ def main(argv: list[str] | None = None) -> None:
         help="Override the offline snapshot path.",
     )
     updates_parser.set_defaults(func=_check_updates)
+
+    benchmark_parser = subparsers.add_parser(
+        "benchmark",
+        help="Run the live retrieval/generation benchmark with latency and cost telemetry",
+    )
+    benchmark_parser.add_argument(
+        "--profile",
+        choices=("offline", "neural", "full"),
+        default="offline",
+        help="offline (default), neural bge-m3, or full neural + live LLM.",
+    )
+    benchmark_parser.add_argument(
+        "--corpus-mode",
+        choices=("fixture", "processed"),
+        default="fixture",
+        help="fixture excerpt corpus (default) or ingested data/processed chunks.",
+    )
+    benchmark_parser.add_argument("--input-price-per-1m", type=float, default=0.0)
+    benchmark_parser.add_argument("--output-price-per-1m", type=float, default=0.0)
+    benchmark_parser.add_argument("--json-out", type=Path, help="Write the JSON report.")
+    benchmark_parser.add_argument("--md-out", type=Path, help="Write the Markdown report.")
+    benchmark_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print the JSON report instead of Markdown.",
+    )
+    benchmark_parser.add_argument(
+        "--limit",
+        type=int,
+        default=0,
+        help="Optional cap on golden questions/cases. 0 runs the full sets.",
+    )
+    benchmark_parser.set_defaults(func=_benchmark)
 
     args = parser.parse_args(argv)
     args.func(args)
@@ -357,6 +394,59 @@ def _ask(args: argparse.Namespace) -> None:
         )
     )
     print(json.dumps(response.model_dump(mode="json"), ensure_ascii=False, indent=2))
+
+
+def _benchmark(args: argparse.Namespace) -> None:
+    benchmark_main = _load_benchmark_main()
+    argv = [
+        "--profile",
+        args.profile,
+        "--corpus-mode",
+        args.corpus_mode,
+        "--input-price-per-1m",
+        str(args.input_price_per_1m),
+        "--output-price-per-1m",
+        str(args.output_price_per_1m),
+        "--limit",
+        str(args.limit),
+    ]
+    if args.json_out is not None:
+        argv.extend(["--json-out", str(args.json_out)])
+    if args.md_out is not None:
+        argv.extend(["--md-out", str(args.md_out)])
+    if args.json:
+        argv.append("--json")
+    benchmark_main(argv)
+
+
+def _load_benchmark_main():
+    try:
+        from eval.benchmark_live import main as benchmark_main
+
+        return benchmark_main
+    except ImportError:
+        pass
+    for root in _benchmark_roots():
+        candidate = root / "eval" / "benchmark_live.py"
+        if candidate.is_file():
+            if str(root) not in sys.path:
+                sys.path.insert(0, str(root))
+            from eval.benchmark_live import main as benchmark_main
+
+            return benchmark_main
+    raise SystemExit(
+        "eval/benchmark_live.py was not found. Run rights-rag benchmark from a repository checkout."
+    )
+
+
+def _benchmark_roots() -> list[Path]:
+    here = Path(__file__).resolve()
+    roots = [Path.cwd(), here.parents[2], here.parents[3]]
+    unique: list[Path] = []
+    for root in roots:
+        if root not in unique:
+            unique.append(root)
+    return unique
 
 
 def _check_updates(args: argparse.Namespace) -> None:

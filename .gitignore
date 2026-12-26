@@ -60,6 +60,8 @@ checkpoints/
 # Raw downloaded legal texts and snapshots (keep the registry only)
 data/raw/**
 !data/raw/.gitkeep
+data/processed/**
+!data/processed/.gitkeep
 data/snapshots/
 data/downloads/
 data/**/*.zip

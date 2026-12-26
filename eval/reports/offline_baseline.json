@@ -1,0 +1,94 @@
+{
+  "profile": "offline",
+  "corpus_mode": "fixture",
+  "corpus_paths": [
+    "/agent/repos/user-rights-rag-system/eval/corpus/mvp_retrieval_corpus.jsonl"
+  ],
+  "measured_at": "2026-12-26T12:26:05+00:00",
+  "python": "3.12.3",
+  "platform": "Linux-6.12.120+-x86_64-with-glibc2.39",
+  "honesty_note": "Measured with the deterministic offline hash embedder, lexical reranker, and extractive generator. These figures are not bge-m3 / bge-reranker-v2-m3 / live-LLM results. Reproduce neural retrieval with `rights-rag benchmark --profile neural` on a machine with the optional `pip install -e \".[retrieval]\"` extra, and live LLM cost with `rights-rag benchmark --profile full` after setting OPENAI_API_KEY or LLM_API_KEY.",
+  "models": {
+    "embedding": "hash-offline-1024",
+    "reranker": "lexical-overlap-offline",
+    "generator": "extractive"
+  },
+  "retrieval": {
+    "questions": 106,
+    "mode": "hybrid_rrf_rerank",
+    "recall_at_1": 0.525157,
+    "recall_at_3": 0.831761,
+    "recall_at_5": 0.933962,
+    "recall_at_10": 1.0,
+    "mrr": 0.775348,
+    "ndcg_at_5": 0.893881,
+    "language_breakdown": {
+      "bg": {
+        "questions": 53,
+        "recall_at_1": 0.515723,
+        "recall_at_3": 0.877358,
+        "recall_at_5": 0.943396,
+        "recall_at_10": 1.0,
+        "mrr": 0.779717,
+        "ndcg_at_5": 0.891499
+      },
+      "en": {
+        "questions": 53,
+        "recall_at_1": 0.534591,
+        "recall_at_3": 0.786164,
+        "recall_at_5": 0.924528,
+        "recall_at_10": 1.0,
+        "mrr": 0.770979,
+        "ndcg_at_5": 0.896262
+      }
+    }
+  },
+  "generation": {
+    "cases": 42,
+    "citation_precision": 1.0,
+    "fabricated_citations": 0,
+    "abstention_accuracy": 1.0,
+    "obligations_presence": 1.0,
+    "clarification_accuracy": 1.0,
+    "article_hit_rate": 1.0,
+    "forbidden_article_violations": 0,
+    "numeric_mismatches_slipped": 0,
+    "synthetic_numeric_traps_caught": 2,
+    "synthetic_numeric_traps": 2
+  },
+  "performance": {
+    "index_build_ms": 29.116,
+    "retrieval_latency": {
+      "samples": 106,
+      "p50_ms": 3.409,
+      "p95_ms": 4.633,
+      "mean_ms": 3.415,
+      "min_ms": 2.249,
+      "max_ms": 5.079
+    },
+    "ask_latency": {
+      "samples": 42,
+      "p50_ms": 6.437,
+      "p95_ms": 9.257,
+      "mean_ms": 5.701,
+      "min_ms": 0.111,
+      "max_ms": 9.894
+    },
+    "peak_rss_mb": 49.871,
+    "cost": {
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "input_price_per_1m": 0.0,
+      "output_price_per_1m": 0.0,
+      "estimated_usd_total": 0.0,
+      "estimated_usd_per_1000_queries": 0.0,
+      "queries": 42
+    }
+  },
+  "reproduce": {
+    "offline": "python eval/benchmark_live.py --profile offline --json-out eval/reports/offline_baseline.json --md-out eval/reports/offline_baseline.md",
+    "neural": "pip install -e \".[retrieval]\" && rights-rag benchmark --profile neural",
+    "full": "OPENAI_API_KEY=... rights-rag benchmark --profile full --input-price-per-1m 0.15 --output-price-per-1m 0.60"
+  },
+  "generation_prompt_tokens_estimate": 198
+}
