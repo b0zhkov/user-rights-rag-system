@@ -65,7 +65,7 @@ Without Postgres or model weights, the API loads the bundled excerpt corpus in `
 
 **Structure-aware parent-child chunking.** Retrieval matches an алинея or paragraph; generation answers from the parent article so conditions and exceptions in neighbouring paragraphs are not dropped. Length-based chunks would split those conditions across windows and make citation IDs unstable.
 
-**Hybrid BM25 + dense retrieval + reranker.** Lexical search catches article numbers and statutory terms. Dense search bridges colloquial questions and legal phrasing, including BG/EN. Reciprocal Rank Fusion merges the two lists without score calibration. The optional reranker improves Recall@1 and MRR on the golden set.
+**Hybrid BM25 + dense retrieval + reranker.** Lexical search catches article numbers and statutory terms. Dense search bridges colloquial questions and legal phrasing, including BG/EN. Weighted Reciprocal Rank Fusion slightly prefers dense ranks, then the reranker blends a normalized fusion prior with stemmed coverage, phrase overlap, and article-number matches so a noisy overlap score cannot discard a strong dense hit.
 
 **Strict post-generation citation verification.** Every citation is checked for act, article, paragraph, and quote overlap against the retrieved parent provisions. Fabricated citations are removed. If none remain, or the question is out of scope, the system abstains. A fluent answer without a verified citation is rejected by the schema.
 
@@ -166,18 +166,25 @@ Real `BAAI/bge-m3` and `BAAI/bge-reranker-v2-m3` weights are optional: `pip inst
 
 ## Benchmarks
 
-Offline retrieval evaluation (`python eval/retrieval.py`) on the 50-question golden set and excerpt corpus:
+Offline retrieval evaluation (`python eval/retrieval.py`) on the 106-question golden set (53 BG / 53 EN) and excerpt corpus:
 
 | Mode | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR | nDCG@5 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| bm25_only | 0.420 | 0.630 | 0.690 | 0.740 | 0.623 | 0.688 |
-| dense_only | 0.450 | 0.720 | 0.870 | 0.993 | 0.698 | 0.840 |
-| hybrid_rrf | 0.460 | 0.700 | 0.870 | 0.993 | 0.702 | 0.843 |
-| hybrid_rrf_rerank | 0.490 | 0.690 | 0.840 | 0.993 | 0.728 | 0.835 |
+| bm25_only | 0.464 | 0.709 | 0.792 | 0.821 | 0.693 | 0.764 |
+| dense_only | 0.436 | 0.781 | 0.910 | 0.997 | 0.716 | 0.841 |
+| hybrid_rrf | 0.459 | 0.772 | 0.915 | 0.997 | 0.728 | 0.861 |
+| hybrid_rrf_rerank | 0.525 | 0.832 | 0.934 | 1.000 | 0.775 | 0.894 |
 
-These numbers use the offline hash embeddings and lexical reranker, not the full bge-m3 models. Hybrid RRF + rerank currently gives the best Recall@1 and MRR on this set.
+Language breakdown for the default `hybrid_rrf_rerank` mode:
 
-Offline generation evaluation (`python eval/generation.py`) on the 18-question Phase 3 set:
+| Language | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR | nDCG@5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| BG | 0.516 | 0.877 | 0.943 | 1.000 | 0.780 | 0.891 |
+| EN | 0.535 | 0.786 | 0.925 | 1.000 | 0.771 | 0.896 |
+
+These numbers use the offline hash embeddings and lexical reranker, not the full bge-m3 models. Hybrid RRF + rerank is the highest or tied-highest mode on Recall@1, Recall@3, Recall@5, MRR, and nDCG@5.
+
+Offline generation evaluation (`python eval/generation.py`) on the 42-case Phase 5 set:
 
 | Metric | Result |
 | --- | ---: |
@@ -187,8 +194,17 @@ Offline generation evaluation (`python eval/generation.py`) on the 18-question P
 | Obligations/deadlines presence | 1.000 |
 | Clarification accuracy | 1.000 |
 | Expected-article hit rate | 1.000 |
+| Numeric mismatches slipped | 0 |
 
-These generation numbers use the deterministic extractive fallback, not a live LLM.
+These generation numbers use the deterministic extractive fallback, not a live LLM. The set includes bilingual answers, out-of-scope abstentions, clarifying questions, multi-turn `conversation_history` follow-ups, prompt-injection and fabricated-article traps, and synthetic numeric-hallucination verifier checks.
+
+CI fails the pull request when retrieval or generation metrics fall through the regression gates:
+
+```bash
+python eval/retrieval.py --min-recall-at-10 0.95 --min-mrr 0.70 --min-ndcg-at-5 0.80
+python eval/generation.py --min-citation-precision 1.0 --max-fabricated-citations 0 \
+  --min-abstention-accuracy 1.0 --min-obligations-presence 1.0 --min-clarification-accuracy 1.0
+```
 
 Run the same checks CI runs:
 
@@ -196,8 +212,9 @@ Run the same checks CI runs:
 ruff check .
 ruff format --check .
 pytest
-python eval/retrieval.py
-python eval/generation.py
+python eval/retrieval.py --min-recall-at-10 0.95 --min-mrr 0.70 --min-ndcg-at-5 0.80
+python eval/generation.py --min-citation-precision 1.0 --max-fabricated-citations 0 \
+  --min-abstention-accuracy 1.0 --min-obligations-presence 1.0 --min-clarification-accuracy 1.0
 rights-rag check-updates --offline
 ```
 
@@ -256,7 +273,8 @@ A grounded answer without citations is rejected by the schema. An abstention can
 | **3 — Answers** | Query pipeline, structured generation, citation checks, abstention |
 | **4 — UI and tracing** | Bilingual interface, citation display, pipeline traces, version refresh |
 | **5 — Evaluation** | 100–150 question golden set, published metrics, CI regression gates |
-| **Hardening step 1** (this change) | Claim-level numeric/deadline checks and multi-turn conversation context |
+| **Hardening step 1** | Claim-level numeric/deadline checks and multi-turn conversation context |
+| **Hardening step 2** (this change) | Retrieval tuning, 100+ BG/EN golden eval, adversarial cases, CI regression gates |
 
 ## Legal notice
 
