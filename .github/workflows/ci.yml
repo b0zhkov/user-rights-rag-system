@@ -34,3 +34,9 @@ jobs:
         env:
           APP_ENV: test
           SOURCES_PATH: data/sources/sources.yml
+
+      - name: Generation evaluation
+        run: python eval/generation.py
+        env:
+          APP_ENV: test
+          SOURCES_PATH: data/sources/sources.yml

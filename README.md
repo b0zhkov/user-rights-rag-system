@@ -2,7 +2,7 @@
 
 A bilingual (Bulgarian + English) retrieval-augmented assistant for everyday legal questions. A user can ask in ordinary language — “My washing machine broke after 14 months, what can I do?” — and the system is designed to return **rights**, **obligations and deadlines**, **verified citations** (act, article, paragraph/алинея, version), next steps, and an explicit abstention when the loaded texts are not enough.
 
-This repository currently contains **Phase 2 (Retrieval)**: structure-aware chunking, Bulgarian/English lexical search, hybrid RRF retrieval, optional reranking, `POST /search`, and the first 50-question golden set. Grounded generation lands in Phase 3.
+This repository currently contains **Phase 3 (Answers)**: everyday-query analysis, grounded structured generation, citation verification, abstention, `POST /ask`, and an offline generation eval harness. Retrieval from Phase 2 remains available through `POST /search`.
 
 The original Bulgarian design document, including the 26 December 2026 source verification log, is in [`docs/plan-bg-eu-prava-rag.md`](docs/plan-bg-eu-prava-rag.md).
 
@@ -56,7 +56,7 @@ ONLINE: ANSWER
       → abstain or return rights + obligations + deadlines + disclaimer
 ```
 
-Phase 2 chunks parsed provisions by article and paragraph/алинея, indexes them for BM25/FTS and dense search, fuses the rankings with Reciprocal Rank Fusion, optionally reranks, and expands matches to the parent article.
+Phase 3 analyses an everyday question (language, domain, rewrite, clarifying questions), retrieves parent provisions, generates a structured answer, verifies every citation against the retrieved context, and abstains when the texts cannot support a claim. Without `LLM_API_KEY`, generation uses a deterministic extractive fallback so CI and local demos work offline.
 
 ### Why this stack
 
@@ -82,17 +82,18 @@ EU regulations are cited directly. EU directives are usually answered from the B
 
 ```text
 src/rights_rag/          Application package
-  api/                   FastAPI app (`GET /health`, `GET /sources`, `POST /search`)
+  api/                   FastAPI app (`GET /health`, `GET /sources`, `POST /search`, `POST /ask`)
   db/                    SQLAlchemy models for the core schema
   ingestion/             CELLAR client, EU/BG parsers, loader
   retrieval/             Chunker, BM25/FTS, embeddings, hybrid RRF, reranker
+  qa/                    Query pipeline, grounded generator, citation verifier
   schemas/               Pydantic contracts, including the structured answer
   sources/               YAML registry loader
 data/sources/sources.yml Codified MVP domains and verified sources
 data/raw/                Local snapshots only (gitignored)
 alembic/                 Schema migrations
 docs/                    Design plan
-eval/                    Golden retrieval questions, offline corpus, metrics harness
+eval/                    Golden retrieval/generation questions, offline corpus, metrics harnesses
 tests/                   Offline unit tests and parser fixtures
 ```
 
@@ -119,6 +120,7 @@ Then open:
 - `GET http://127.0.0.1:8000/health`
 - `GET http://127.0.0.1:8000/sources`
 - `POST http://127.0.0.1:8000/search`
+- `POST http://127.0.0.1:8000/ask`
 
 Ingest official texts after the schema is applied:
 
@@ -147,9 +149,15 @@ rights-rag search "Колко дни платен годишен отпуск и
 
 # Compare retrieval modes on the 50-question golden set
 python eval/retrieval.py
+
+# Ask a grounded question without an LLM key (extractive fallback)
+rights-rag ask "Искам да ми изтрият личните данни." --extractive
+python eval/generation.py
 ```
 
 `POST /search` accepts `query`, optional `language`, `domain`, `as_of`, `mode` (`bm25_only`, `dense_only`, `hybrid_rrf`, `hybrid_rrf_rerank`), and `top_k`. Without a saved index the API searches the offline eval corpus. Real `BAAI/bge-m3` and `BAAI/bge-reranker-v2-m3` weights are optional: `pip install -e ".[retrieval]"` and set `ALLOW_REAL_MODELS=true`.
+
+`POST /ask` accepts `question`, optional `language`, `domain`, `clarifications`, `mode`, and `top_k`. The response contains the verified `StructuredAnswer` plus a step trace (`rewritten_query`, retrieval mode, per-stage latency, retrieved vs verified citation counts). Set `LLM_API_BASE`, `LLM_API_KEY`, and `LLM_MODEL` to use any OpenAI-compatible chat API; otherwise `/ask` stays in extractive mode. Never commit real API keys.
 
 Offline evaluation on the excerpt corpus currently reports:
 
@@ -161,6 +169,18 @@ Offline evaluation on the excerpt corpus currently reports:
 | hybrid_rrf_rerank | 0.490 | 0.690 | 0.840 | 0.993 | 0.728 | 0.835 |
 
 These numbers use the offline hash embeddings and lexical reranker, not the full bge-m3 models. Hybrid RRF + rerank currently gives the best Recall@1 and MRR on this set.
+
+Offline generation evaluation (`python eval/generation.py`) on the 18-question Phase 3 set currently reports:
+
+| Metric | Result |
+| --- | ---: |
+| Citation precision | 1.000 |
+| Fabricated citations | 0 |
+| Abstention accuracy | 1.000 |
+| Obligations/deadlines presence | 1.000 |
+| Clarification accuracy | 1.000 |
+
+These generation numbers use the deterministic extractive fallback, not a live LLM.
 
 Run the same checks CI runs:
 
@@ -174,14 +194,16 @@ pytest
 
 ## Answer contract
 
-Later `/ask` responses use `StructuredAnswer`:
+`/ask` responses use `StructuredAnswer`:
 
-- `rights` and `obligations_and_deadlines`, each with citations
-- `citations[]` with `act`, `article`, `paragraph`, `version`
-- `insufficient_basis` as the abstention flag
+- `rights` (Вашите права / Your rights) and `obligations_and_deadlines` (Вашите задължения и срокове / Your obligations and deadlines), each with citations
+- `citations[]` with `act`, CELEX or law key, `article`, `paragraph`, `version`, `version_date`, canonical URL, and a verbatim quote
+- `clarifying_questions` when a critical fact is missing
+- `suggested_followups` with two or three next questions
+- `abstained` / `insufficient_basis` plus `abstention_reason`
 - language-specific informational `disclaimer` and AI Act Article 50 notice
 
-A grounded answer without citations is rejected by the schema. An abstention cannot assert rights.
+A grounded answer without citations is rejected by the schema. An abstention cannot assert rights. After generation, every citation is checked against the retrieved parent provisions; fabricated citations are removed and the system abstains if none remain.
 
 ## Roadmap
 
@@ -189,8 +211,8 @@ A grounded answer without citations is rejected by the schema. An abstention can
 | --- | --- |
 | **0 — Foundation** | Repo layout, Dockerized Postgres/pgvector, schema, source registry, API contracts, CI |
 | **1 — Data** | CELLAR Formex/XHTML ingest, BG PDF/DOCX parsers, versions and references |
-| **2 — Retrieval** (this change) | Structure-aware chunks, bge-m3 embeddings, hybrid + RRF, reranker, first golden set |
-| **3 — Answers** | Query pipeline, structured generation, citation checks, abstention |
+| **2 — Retrieval** | Structure-aware chunks, bge-m3 embeddings, hybrid + RRF, reranker, first golden set |
+| **3 — Answers** (this change) | Query pipeline, structured generation, citation checks, abstention |
 | **4 — UI and tracing** | Bilingual interface, citation display, Langfuse/OpenTelemetry, version refresh |
 | **5 — Evaluation** | 100–150 question golden set, published metrics, CI regression gates |
 

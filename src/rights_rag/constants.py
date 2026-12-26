@@ -36,6 +36,21 @@ ABSTENTION_EN: Final[str] = (
     "Please contact the competent authority for this specific case."
 )
 
+OUT_OF_SCOPE_BG: Final[str] = (
+    "Този въпрос е извън обхвата на системата. Покриваме потребителски права, "
+    "права на пътниците във въздушния транспорт, лични данни и основни трудови права."
+)
+
+OUT_OF_SCOPE_EN: Final[str] = (
+    "This question is outside the system's scope. We cover consumer rights, "
+    "air passenger rights, personal data, and basic labour rights."
+)
+
+RIGHTS_HEADING_BG: Final[str] = "Вашите права"
+RIGHTS_HEADING_EN: Final[str] = "Your rights"
+OBLIGATIONS_HEADING_BG: Final[str] = "Вашите задължения и срокове"
+OBLIGATIONS_HEADING_EN: Final[str] = "Your obligations and deadlines"
+
 EMBEDDING_MODEL: Final[str] = "BAAI/bge-m3"
 EMBEDDING_DIMENSIONS: Final[int] = 1024
 

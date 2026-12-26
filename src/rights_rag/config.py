@@ -47,6 +47,14 @@ class Settings(BaseSettings):
     retrieval_index_path: Path | None = None
     retrieval_jsonl_path: Path | None = None
 
+    llm_api_key: str = ""
+    llm_api_base: str = ""
+    llm_model: str = ""
+    llm_timeout_seconds: float = 45.0
+    ask_retrieval_mode: str = "hybrid_rrf"
+    ask_top_k: int = 8
+    ask_min_retrieval_score: float = 0.01
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
