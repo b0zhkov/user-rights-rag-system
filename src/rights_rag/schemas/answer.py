@@ -1,6 +1,7 @@
 """Structured answer contract: rights, obligations, deadlines, and citations."""
 
-from typing import Literal, Self
+from datetime import date
+from typing import Any, Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -32,6 +33,14 @@ class Citation(BaseModel):
     )
     language: LanguageCode
     official_url: str | None = None
+    celex: str | None = Field(
+        default=None,
+        description="CELEX identifier or Bulgarian law short title used as the act key.",
+    )
+    version_date: date | None = Field(
+        default=None,
+        description="Date of the cited consolidated or official text version.",
+    )
     quote: str | None = Field(
         default=None,
         description="Optional verbatim excerpt from the official text.",
@@ -40,6 +49,14 @@ class Citation(BaseModel):
         default=None,
         description="Internal provision identifier used during retrieval and citation checks.",
     )
+    document_slug: str | None = Field(
+        default=None,
+        description="Internal document slug used to match retrieved parent provisions.",
+    )
+
+    @property
+    def canonical_url(self) -> str | None:
+        return self.official_url
 
     @field_validator("act", "article", "version")
     @classmethod
@@ -84,13 +101,45 @@ class StructuredAnswer(BaseModel):
             "Abstention flag. True when retrieval or citation checks cannot support an answer."
         ),
     )
+    abstained: bool = Field(
+        default=False,
+        description="Alias of insufficient_basis used by the Phase 3 /ask contract.",
+    )
+    abstention_reason: str | None = Field(
+        default=None,
+        description="Machine-readable reason when the system abstains.",
+    )
     follow_up_questions: list[str] = Field(default_factory=list)
+    suggested_followups: list[str] = Field(
+        default_factory=list,
+        description="Two or three helpful next questions in the user's language.",
+    )
+    clarifying_questions: list[str] = Field(
+        default_factory=list,
+        description="One or two concise questions when a critical fact is missing.",
+    )
     disclaimer: str = Field(min_length=1)
     ai_transparency_notice: str = Field(min_length=1)
     text_versions: list[str] = Field(
         default_factory=list,
         description="Version labels of the legal texts the answer relies on.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _sync_phase3_aliases(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        payload = dict(data)
+        if "abstained" not in payload and "insufficient_basis" in payload:
+            payload["abstained"] = payload["insufficient_basis"]
+        elif "insufficient_basis" not in payload and "abstained" in payload:
+            payload["insufficient_basis"] = payload["abstained"]
+        if not payload.get("suggested_followups") and payload.get("follow_up_questions"):
+            payload["suggested_followups"] = list(payload["follow_up_questions"])
+        elif not payload.get("follow_up_questions") and payload.get("suggested_followups"):
+            payload["follow_up_questions"] = list(payload["suggested_followups"])
+        return payload
 
     @model_validator(mode="after")
     def _validate_grounding_and_disclaimer(self) -> Self:
@@ -102,6 +151,15 @@ class StructuredAnswer(BaseModel):
             )
         if self.ai_transparency_notice != expected_notice:
             raise ValueError("ai_transparency_notice must match the AI Act Article 50 notice")
+        if self.abstained != self.insufficient_basis:
+            raise ValueError("abstained must match insufficient_basis")
+        if self.suggested_followups and self.follow_up_questions:
+            if self.suggested_followups != self.follow_up_questions:
+                raise ValueError("suggested_followups must match follow_up_questions")
+        elif self.suggested_followups and not self.follow_up_questions:
+            self.follow_up_questions = list(self.suggested_followups)
+        elif self.follow_up_questions and not self.suggested_followups:
+            self.suggested_followups = list(self.follow_up_questions)
 
         grounded_items = [*self.rights, *self.obligations_and_deadlines]
         if self.insufficient_basis:
