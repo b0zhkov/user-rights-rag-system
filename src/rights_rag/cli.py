@@ -10,6 +10,7 @@ from pathlib import Path
 from rights_rag.api.app import run as run_api
 from rights_rag.config import get_settings
 from rights_rag.db.session import session_scope
+from rights_rag.ingestion.freshness import FreshnessError, check_updates, format_report
 from rights_rag.ingestion.loader import IngestError, ingest
 from rights_rag.ingestion.store import PostgresLegalStore
 from rights_rag.qa.service import ask as run_ask
@@ -169,6 +170,27 @@ def main(argv: list[str] | None = None) -> None:
         help="Optional clarification, e.g. purchase_channel=online.",
     )
     ask_parser.set_defaults(func=_ask)
+
+    updates_parser = subparsers.add_parser(
+        "check-updates",
+        help="Compare recorded EU versions with CELLAR SPARQL consolidated lists",
+    )
+    updates_parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Use the bundled CELLAR snapshot instead of querying SPARQL.",
+    )
+    updates_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print the freshness report as JSON.",
+    )
+    updates_parser.add_argument(
+        "--snapshot",
+        type=Path,
+        help="Override the offline snapshot path.",
+    )
+    updates_parser.set_defaults(func=_check_updates)
 
     args = parser.parse_args(argv)
     args.func(args)
@@ -335,6 +357,18 @@ def _ask(args: argparse.Namespace) -> None:
         )
     )
     print(json.dumps(response.model_dump(mode="json"), ensure_ascii=False, indent=2))
+
+
+def _check_updates(args: argparse.Namespace) -> None:
+    try:
+        report = check_updates(offline=bool(args.offline), snapshot_path=args.snapshot)
+    except FreshnessError as exc:
+        print(str(exc), file=sys.stderr)
+        raise SystemExit(2) from exc
+    if args.json:
+        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+        return
+    print(format_report(report), end="")
 
 
 def _parse_bg_files(values: list[str]) -> dict[str, Path]:

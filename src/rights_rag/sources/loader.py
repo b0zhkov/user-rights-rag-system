@@ -15,7 +15,7 @@ class SourceRegistryError(ValueError):
 
 
 def load_source_registry(path: Path | None = None) -> SourceRegistry:
-    registry_path = path or _resolve_sources_path()
+    registry_path = path or resolve_sources_path()
     if not registry_path.is_file():
         raise SourceRegistryError(f"source registry not found: {registry_path}")
 
@@ -37,7 +37,7 @@ def load_source_registry(path: Path | None = None) -> SourceRegistry:
     return registry
 
 
-def _resolve_sources_path() -> Path:
+def resolve_sources_path() -> Path:
     configured = get_settings().sources_path
     if configured.is_file():
         return configured
