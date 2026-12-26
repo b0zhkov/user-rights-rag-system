@@ -49,6 +49,9 @@ packages = ["src/rights_rag"]
 [tool.hatch.build.targets.wheel.sources]
 "src/rights_rag" = "rights_rag"
 
+[tool.hatch.build.targets.wheel.force-include]
+"src/rights_rag/web/static" = "rights_rag/web/static"
+
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]

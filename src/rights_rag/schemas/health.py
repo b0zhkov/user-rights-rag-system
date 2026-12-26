@@ -9,4 +9,4 @@ class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
     service: str = Field(default="rights-rag")
     version: str
-    phase: str = Field(default="answers")
+    phase: str = Field(default="interface")

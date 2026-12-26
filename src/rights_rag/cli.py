@@ -33,7 +33,17 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="rights-rag")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    serve = subparsers.add_parser("serve", help="Run the FastAPI application")
+    serve = subparsers.add_parser(
+        "serve",
+        help="Run the FastAPI demo UI and API with uvicorn",
+    )
+    serve.add_argument("--host", help="Bind address. Defaults to API_HOST or 0.0.0.0.")
+    serve.add_argument("--port", type=int, help="Bind port. Defaults to API_PORT or 8000.")
+    serve.add_argument(
+        "--reload",
+        action="store_true",
+        help="Reload on code changes. Off by default so the demo starts in one command.",
+    )
     serve.set_defaults(func=_serve)
 
     ingest_parser = subparsers.add_parser(
@@ -164,8 +174,16 @@ def main(argv: list[str] | None = None) -> None:
     args.func(args)
 
 
-def _serve(_args: argparse.Namespace) -> None:
-    run_api()
+def _serve(args: argparse.Namespace) -> None:
+    settings = get_settings()
+    host = args.host or settings.api_host
+    port = args.port or settings.api_port
+    print(
+        f"Serving the bilingual demo at http://{host}:{port}/ "
+        "(zero API keys; offline corpus if Postgres is unavailable).",
+        file=sys.stderr,
+    )
+    run_api(host=host, port=port, reload=bool(args.reload))
 
 
 def _ingest(args: argparse.Namespace) -> None:
