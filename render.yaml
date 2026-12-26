@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: user-rights-rag-system
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: EMBEDDING_PROVIDER
+        value: hash
+      - key: RERANKER_PROVIDER
+        value: lexical
+      - key: ALLOW_REAL_MODELS
+        value: "false"
+      - key: SOURCES_PATH
+        value: /app/data/sources/sources.yml
+      - key: RETRIEVAL_JSONL_PATH
+        value: /app/eval/corpus/mvp_retrieval_corpus.jsonl
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_API_BASE
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
