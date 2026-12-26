@@ -202,8 +202,9 @@ def evaluate_cases(
     cases: Sequence[GenerationCase],
     *,
     force_extractive: bool = True,
+    retriever=None,
 ) -> tuple[GenerationMetrics, list[dict[str, object]]]:
-    set_retriever(None)
+    set_retriever(retriever)
     citation_total = 0
     citation_verified = 0
     fabricated = 0
