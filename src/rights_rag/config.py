@@ -1,9 +1,10 @@
 """Application settings loaded from environment variables."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,7 +25,10 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
     api_host: str = "0.0.0.0"
-    api_port: int = 8000
+    api_port: int = Field(
+        default=8000,
+        validation_alias=AliasChoices("api_port", "API_PORT", "PORT"),
+    )
 
     database_url: str = Field(
         default="postgresql+psycopg://rights:change-me@localhost:5432/rights_rag",
@@ -54,6 +58,15 @@ class Settings(BaseSettings):
     ask_retrieval_mode: str = "hybrid_rrf"
     ask_top_k: int = 8
     ask_min_retrieval_score: float = 0.01
+
+    @model_validator(mode="after")
+    def prefer_paas_port(self) -> "Settings":
+        """PaaS hosts inject PORT; it must override the local API_PORT default."""
+
+        raw = os.environ.get("PORT")
+        if raw:
+            self.api_port = int(raw)
+        return self
 
 
 @lru_cache(maxsize=1)
