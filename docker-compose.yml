@@ -25,13 +25,21 @@ services:
     depends_on:
       db:
         condition: service_healthy
+        required: false
     environment:
-      APP_ENV: ${APP_ENV:-development}
+      APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rights}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-rights_rag}
       SOURCES_PATH: /app/data/sources/sources.yml
+      RETRIEVAL_JSONL_PATH: /app/eval/corpus/mvp_retrieval_corpus.jsonl
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_BASE: ${LLM_API_BASE:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-hash}
+      RERANKER_PROVIDER: ${RERANKER_PROVIDER:-lexical}
+      ALLOW_REAL_MODELS: ${ALLOW_REAL_MODELS:-false}
     ports:
       - "${API_PORT:-8000}:8000"
-    command: ["uvicorn", "rights_rag.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["rights-rag", "serve", "--host", "0.0.0.0", "--port", "8000"]
 
 volumes:
   pgdata:
