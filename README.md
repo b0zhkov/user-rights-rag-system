@@ -1,8 +1,8 @@
 # Rights & Obligations of Bulgarian and EU Citizens
 
-A bilingual (Bulgarian + English) retrieval-augmented assistant for everyday legal questions. A user can ask in ordinary language — “My washing machine broke after 14 months, what can I do?” — and the system is designed to return **rights**, **obligations and deadlines**, **verified citations** (act, article, paragraph/алинея, version), next steps, and an explicit abstention when the loaded texts are not enough.
+A bilingual (Bulgarian + English) retrieval-augmented assistant for everyday legal questions. Ask in ordinary language — “My washing machine broke after 14 months, what can I do?” — and the system returns **rights**, **obligations and deadlines**, **verified citations** (act, article, paragraph/алинея, version), next steps, and an explicit abstention when the loaded texts are not enough.
 
-This repository currently contains **Phase 3 (Answers)**: everyday-query analysis, grounded structured generation, citation verification, abstention, `POST /ask`, and an offline generation eval harness. Retrieval from Phase 2 remains available through `POST /search`.
+This repository is a portfolio demo of a production-shaped legal RAG pipeline: official-source ingestion, structure-aware retrieval, grounded generation with citation checks, a bilingual UI, privacy-safe traces, and a version-freshness helper.
 
 The original Bulgarian design document, including the 26 December 2026 source verification log, is in [`docs/plan-bg-eu-prava-rag.md`](docs/plan-bg-eu-prava-rag.md).
 
@@ -25,45 +25,53 @@ This project treats that gap as a first-class requirement:
 
 If retrieval, reranking, or citation checks cannot support the claim, the system abstains and points to the competent authority.
 
+The demo UI also shows a standing **EU AI Act Article 50** notice (you are talking to an AI system) and a **GDPR** reminder not to enter personal data.
+
 ## Architecture
 
-```text
-OFFLINE: INDEXING
-  CELLAR (EU) / official BG files
-           │
-           ▼
-  snapshot + checksum + version/date
-           │
-           ▼
-  parsers (Formex XML / XHTML / PDF / DOCX)
-           │
-           ▼
-  structure-aware chunks  (chapter → article → paragraph/алинея)
-           │
-           ▼
-  PostgreSQL 16
-    documents · document_versions · provisions
-    provision_references · eu_bg_mappings
-    chunks (bge-m3 1024-d vectors + FTS metadata)
+```mermaid
+flowchart TD
+  subgraph offline [Offline indexing]
+    sources[CELLAR REST / official BG files]
+    snap[Snapshot + SHA-256 + version date]
+    parse[Formex / XHTML / PDF / DOCX parsers]
+    chunk[Structure-aware parent-child chunks]
+    store[(PostgreSQL 16 + pgvector + FTS)]
+    sources --> snap --> parse --> chunk --> store
+  end
 
-ONLINE: ANSWER
-  question (BG/EN)
-      → language, domain, rewrite, missing-fact check
-      → hybrid retrieval (lexical + dense) → RRF → reranker
-      → parent article + one-hop references
-      → structured JSON answer
-      → citation existence / support / number checks
-      → abstain or return rights + obligations + deadlines + disclaimer
+  subgraph online [Online answer]
+    ui[Bilingual demo UI at /]
+    ask[POST /ask]
+    qp[Language, domain, rewrite, clarification]
+    hyb[Hybrid BM25 + dense + RRF]
+    rr[Reranker + parent expansion]
+    gen[LLM or extractive generator]
+    ver[Citation verifier / abstention]
+    traces[GET /traces ring buffer]
+    ui --> ask --> qp --> hyb --> rr --> gen --> ver --> ui
+    ask --> traces
+  end
+
+  store -.-> hyb
+  cellar[CELLAR SPARQL] --> freshness[rights-rag check-updates]
 ```
 
-Phase 3 analyses an everyday question (language, domain, rewrite, clarifying questions), retrieves parent provisions, generates a structured answer, verifies every citation against the retrieved context, and abstains when the texts cannot support a claim. Without `LLM_API_KEY`, generation uses a deterministic extractive fallback so CI and local demos work offline.
+Without Postgres or model weights, the API loads the bundled excerpt corpus in `eval/corpus/` and uses deterministic hash embeddings plus a lexical reranker. That is enough for the zero-key demo.
 
-### Why this stack
+## Engineering decisions and trade-offs
 
-- **PostgreSQL + pgvector + FTS** keeps versions, citations, filters, vectors, and lexical search in one store. The MVP corpus is thousands of provisions, not web-scale.
-- **Structure-aware chunking** retrieves an алинея or paragraph, then answers from the parent article so conditions and exceptions are not dropped.
-- **CELLAR REST**, not EUR-Lex HTML scraping. On 26 December 2026, consolidated EUR-Lex pages returned a bot challenge; CELLAR served BG/EN Formex and XHTML without registration.
-- **No automated lex.bg scraping.** `robots.txt` disallows generic robots, and the site terms restrict reuse. lex.bg is registered for manual parser checks only.
+**PostgreSQL + pgvector, not a standalone vector database.** Versions, citations, filters, vectors, and lexical search live in one store. The MVP corpus is thousands of provisions, not web-scale. Qdrant would be stronger for large multi-tenant search, but it would add a second system for metadata and versioning.
+
+**Structure-aware parent-child chunking.** Retrieval matches an алинея or paragraph; generation answers from the parent article so conditions and exceptions in neighbouring paragraphs are not dropped. Length-based chunks would split those conditions across windows and make citation IDs unstable.
+
+**Hybrid BM25 + dense retrieval + reranker.** Lexical search catches article numbers and statutory terms. Dense search bridges colloquial questions and legal phrasing, including BG/EN. Reciprocal Rank Fusion merges the two lists without score calibration. The optional reranker improves Recall@1 and MRR on the golden set.
+
+**Strict post-generation citation verification.** Every citation is checked for act, article, paragraph, and quote overlap against the retrieved parent provisions. Fabricated citations are removed. If none remain, or the question is out of scope, the system abstains. A fluent answer without a verified citation is rejected by the schema.
+
+**Extractive fallback when no LLM key is set.** `LLM_API_BASE`, `LLM_API_KEY`, and `LLM_MODEL` enable any OpenAI-compatible chat API. Empty values keep CI and the public demo offline and deterministic.
+
+**CELLAR, not EUR-Lex HTML scraping.** Consolidated EUR-Lex pages returned a bot challenge during the 26 December 2026 check. CELLAR served BG/EN Formex and XHTML without registration.
 
 ## MVP scope
 
@@ -76,90 +84,85 @@ Four domains with frequent questions and inspectable official texts:
 
 Out of MVP: case law, the full Bulgarian statute book, complaint drafting, and personalised legal advice.
 
-EU regulations are cited directly. EU directives are usually answered from the Bulgarian transposing provision, with the directive article as context. That relationship is modelled later in `eu_bg_mappings`.
+## One-command local demo
 
-## Repository layout
-
-```text
-src/rights_rag/          Application package
-  api/                   FastAPI app (`GET /health`, `GET /sources`, `POST /search`, `POST /ask`)
-  db/                    SQLAlchemy models for the core schema
-  ingestion/             CELLAR client, EU/BG parsers, loader
-  retrieval/             Chunker, BM25/FTS, embeddings, hybrid RRF, reranker
-  qa/                    Query pipeline, grounded generator, citation verifier
-  schemas/               Pydantic contracts, including the structured answer
-  sources/               YAML registry loader
-data/sources/sources.yml Codified MVP domains and verified sources
-data/raw/                Local snapshots only (gitignored)
-alembic/                 Schema migrations
-docs/                    Design plan
-eval/                    Golden retrieval/generation questions, offline corpus, metrics harnesses
-tests/                   Offline unit tests and parser fixtures
-```
-
-## Quickstart
-
-Requirements: Python 3.11+, Docker Compose.
+Requirements: Python 3.11+. No API keys and no Postgres are required for the interactive demo.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env
-
-docker compose up -d db
-# after the database is healthy:
-alembic upgrade head
-
-uvicorn rights_rag.api.app:app --reload
-# or: rights-rag serve
+rights-rag serve
 ```
 
-Then open:
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). The same app starts with:
 
-- `GET http://127.0.0.1:8000/health`
-- `GET http://127.0.0.1:8000/sources`
-- `POST http://127.0.0.1:8000/search`
-- `POST http://127.0.0.1:8000/ask`
+```bash
+uvicorn rights_rag.api.app:app --host 0.0.0.0 --port 8000
+```
+
+Or with Docker Compose, which also starts Postgres/pgvector:
+
+```bash
+docker compose up --build
+```
+
+The UI is bilingual, ships six curated sample questions, renders structured answer cards, and exposes a Sources & Versions drawer plus a pipeline-trace inspector. `GET /traces` returns the last 50 anonymized request traces.
+
+Useful endpoints:
+
+- `GET /` — interactive demo
+- `GET /health`
+- `GET /sources`
+- `GET /traces`
+- `POST /search`
+- `POST /ask`
+
+Check whether CELLAR has newer consolidated EU versions than `data/sources/sources.yml`:
+
+```bash
+rights-rag check-updates --offline
+# live SPARQL:
+rights-rag check-updates
+```
+
+## Full local setup with Postgres
+
+```bash
+cp .env.example .env
+docker compose up -d db
+alembic upgrade head
+rights-rag serve
+```
 
 Ingest official texts after the schema is applied:
 
 ```bash
-# Inspect parsing without PostgreSQL
 rights-rag ingest --dry-run --jsonl /tmp/rights-rag.jsonl --scope eu
-
-# Load into Postgres
 rights-rag ingest --scope eu
 
-# Bulgarian acts are parsed from local official files only
 mkdir -p data/raw/bg/bg-labour-code
 # copy the IISDA Labour Code PDF into that directory, then:
 rights-rag ingest --scope bg --bg-file bg-labour-code=data/raw/bg/bg-labour-code/labour-code.pdf
 ```
 
-CELLAR snapshots are cached under `data/raw/cellar/{celex}/{lang}/` with SHA-256 metadata. Re-running ingest is idempotent when the hash is unchanged. Do not scrape `lex.bg` or `eur-lex.europa.eu`.
+CELLAR snapshots are cached under `data/raw/cellar/{celex}/{lang}/` with SHA-256 metadata. Do not scrape `lex.bg` or `eur-lex.europa.eu`.
 
-Index and search without model weights (CI and CPU demos use the deterministic hash encoder and lexical reranker):
+Index and search without model weights:
 
 ```bash
 rights-rag ingest --dry-run --jsonl /tmp/rights-rag.jsonl --scope bg \
   --bg-file bg-labour-code=tests/fixtures/bg/labour_code_excerpt.txt
 rights-rag index --jsonl /tmp/rights-rag.jsonl --output /tmp/chunks.json
 rights-rag search "Колко дни платен годишен отпуск имам?" --index /tmp/chunks.json
-
-# Compare retrieval modes on the 50-question golden set
-python eval/retrieval.py
-
-# Ask a grounded question without an LLM key (extractive fallback)
 rights-rag ask "Искам да ми изтрият личните данни." --extractive
-python eval/generation.py
 ```
 
-`POST /search` accepts `query`, optional `language`, `domain`, `as_of`, `mode` (`bm25_only`, `dense_only`, `hybrid_rrf`, `hybrid_rrf_rerank`), and `top_k`. Without a saved index the API searches the offline eval corpus. Real `BAAI/bge-m3` and `BAAI/bge-reranker-v2-m3` weights are optional: `pip install -e ".[retrieval]"` and set `ALLOW_REAL_MODELS=true`.
+Real `BAAI/bge-m3` and `BAAI/bge-reranker-v2-m3` weights are optional: `pip install -e ".[retrieval]"` and set `ALLOW_REAL_MODELS=true`. Never commit real API keys.
 
-`POST /ask` accepts `question`, optional `language`, `domain`, `clarifications`, `mode`, and `top_k`. The response contains the verified `StructuredAnswer` plus a step trace (`rewritten_query`, retrieval mode, per-stage latency, retrieved vs verified citation counts). Set `LLM_API_BASE`, `LLM_API_KEY`, and `LLM_MODEL` to use any OpenAI-compatible chat API; otherwise `/ask` stays in extractive mode. Never commit real API keys.
+## Benchmarks
 
-Offline evaluation on the excerpt corpus currently reports:
+Offline retrieval evaluation (`python eval/retrieval.py`) on the 50-question golden set and excerpt corpus:
 
 | Mode | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR | nDCG@5 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -170,7 +173,7 @@ Offline evaluation on the excerpt corpus currently reports:
 
 These numbers use the offline hash embeddings and lexical reranker, not the full bge-m3 models. Hybrid RRF + rerank currently gives the best Recall@1 and MRR on this set.
 
-Offline generation evaluation (`python eval/generation.py`) on the 18-question Phase 3 set currently reports:
+Offline generation evaluation (`python eval/generation.py`) on the 18-question Phase 3 set:
 
 | Metric | Result |
 | --- | ---: |
@@ -179,6 +182,7 @@ Offline generation evaluation (`python eval/generation.py`) on the 18-question P
 | Abstention accuracy | 1.000 |
 | Obligations/deadlines presence | 1.000 |
 | Clarification accuracy | 1.000 |
+| Expected-article hit rate | 1.000 |
 
 These generation numbers use the deterministic extractive fallback, not a live LLM.
 
@@ -188,22 +192,55 @@ Run the same checks CI runs:
 ruff check .
 ruff format --check .
 pytest
+python eval/retrieval.py
+python eval/generation.py
+rights-rag check-updates --offline
 ```
 
-`docker compose up` also builds the API image. Copy `.env.example` to `.env` before using non-default database credentials. Never commit `.env`, model weights, or raw downloaded acts.
+## What didn't work / real-world challenges
+
+**EUR-Lex WAF challenge.** On 26 December 2026, consolidated EUR-Lex HTML URLs returned HTTP 202 with an empty body and `x-amzn-waf-action: challenge`. The ingestion path therefore uses the Publications Office CELLAR REST API, with Formex → XHTML → HTML fallback.
+
+**lex.bg robots.txt.** lex.bg is convenient for manual parser checks, but `robots.txt` disallows generic robots and the site terms restrict reuse. Bulgarian acts are loaded from official files such as the IISDA Labour Code PDF. Automated lex.bg scraping is forbidden in the source registry.
+
+**Bulgarian stemming.** PostgreSQL full-text search has no built-in Snowball stemmer for Bulgarian. The offline demo uses an in-process Bulgarian stemmer plus BM25; Postgres FTS stays on the `simple` configuration until a measured Ispell/BulStem setup is justified.
+
+**Missing CELLAR language streams.** Some older consolidated English versions returned 404 for XHTML. The client retries HTML and records the fallback.
+
+**Stale official copies.** The GLI Labour Code PDF lagged the IISDA copy during the source check. Version dates are stored and shown so answers can cite the text they actually used.
+
+**Colloquial questions hide decisive facts.** “Can I return the goods?” needs a purchase-channel clarification. The UI turns those clarifying questions into clickable chips instead of hoping the user will rewrite the prompt.
+
+## Repository layout
+
+```text
+src/rights_rag/          Application package
+  api/                   FastAPI app, JSON routes, demo homepage
+  web/static/            Vanilla HTML/CSS/JS bilingual UI
+  db/                    SQLAlchemy models for the core schema
+  ingestion/             CELLAR client, EU/BG parsers, loader, freshness check
+  retrieval/             Chunker, BM25/FTS, embeddings, hybrid RRF, reranker
+  qa/                    Query pipeline, grounded generator, citation verifier
+  observability/         Privacy-safe in-memory trace store
+  schemas/               Pydantic contracts, including the structured answer
+  sources/               YAML registry loader
+data/sources/            Codified MVP domains, verified sources, CELLAR snapshot
+eval/                    Golden retrieval/generation questions and offline corpus
+tests/                   Offline unit tests and parser fixtures
+```
 
 ## Answer contract
 
 `/ask` responses use `StructuredAnswer`:
 
-- `rights` (Вашите права / Your rights) and `obligations_and_deadlines` (Вашите задължения и срокове / Your obligations and deadlines), each with citations
-- `citations[]` with `act`, CELEX or law key, `article`, `paragraph`, `version`, `version_date`, canonical URL, and a verbatim quote
+- `rights` and `obligations_and_deadlines`, each with citations
+- `citations[]` with act, CELEX or law key, article, paragraph, version, version date, canonical URL, and a verbatim quote
 - `clarifying_questions` when a critical fact is missing
 - `suggested_followups` with two or three next questions
 - `abstained` / `insufficient_basis` plus `abstention_reason`
 - language-specific informational `disclaimer` and AI Act Article 50 notice
 
-A grounded answer without citations is rejected by the schema. An abstention cannot assert rights. After generation, every citation is checked against the retrieved parent provisions; fabricated citations are removed and the system abstains if none remain.
+A grounded answer without citations is rejected by the schema. An abstention cannot assert rights.
 
 ## Roadmap
 
@@ -212,13 +249,13 @@ A grounded answer without citations is rejected by the schema. An abstention can
 | **0 — Foundation** | Repo layout, Dockerized Postgres/pgvector, schema, source registry, API contracts, CI |
 | **1 — Data** | CELLAR Formex/XHTML ingest, BG PDF/DOCX parsers, versions and references |
 | **2 — Retrieval** | Structure-aware chunks, bge-m3 embeddings, hybrid + RRF, reranker, first golden set |
-| **3 — Answers** (this change) | Query pipeline, structured generation, citation checks, abstention |
-| **4 — UI and tracing** | Bilingual interface, citation display, Langfuse/OpenTelemetry, version refresh |
+| **3 — Answers** | Query pipeline, structured generation, citation checks, abstention |
+| **4 — UI and tracing** (this change) | Bilingual interface, citation display, pipeline traces, version refresh |
 | **5 — Evaluation** | 100–150 question golden set, published metrics, CI regression gates |
 
 ## Legal notice
 
-This software provides general legal information from cited official texts. It is not a lawyer and not a substitute for advice on a specific case. Statutory texts are used under the public-law publication rules described in the design document; private database terms still apply to sites such as lex.bg.
+This software provides general legal information from cited official texts. It is not a lawyer and not a substitute for advice on a specific case. Do not enter personal data in the demo. Statutory texts are used under the public-law publication rules described in the design document; private database terms still apply to sites such as lex.bg.
 
 ## License
 
