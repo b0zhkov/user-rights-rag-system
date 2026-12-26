@@ -37,7 +37,7 @@ dev = [
 ]
 
 [project.scripts]
-rights-rag = "rights_rag.api.app:run"
+rights-rag = "rights_rag.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/rights_rag"]
