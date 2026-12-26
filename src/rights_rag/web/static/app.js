@@ -42,6 +42,11 @@ const I18N = {
     tracesHint:
       "Пазят се само последните 50 заявки, с анонимизирани откъси и времена по етапи.",
     emptyTraces: "Все още няма записани трасета.",
+    noVersion: "Официален файл без записана консолидирана версия",
+    reasonOutOfScope: "Въпросът е извън четирите покрити области.",
+    reasonNoHits: "Няма достатъчно намерени разпоредби.",
+    reasonNoCitations: "Цитатите не издържаха проверката.",
+    domainOutOfScope: "извън обхвата",
     domains: "Области",
     documents: "Актове",
     languages: "Езици",
@@ -93,6 +98,11 @@ const I18N = {
     tracesHint:
       "Only the last 50 requests are kept, with anonymized excerpts and per-stage timings.",
     emptyTraces: "No traces recorded yet.",
+    noVersion: "Official file without a recorded consolidated version",
+    reasonOutOfScope: "The question is outside the four covered domains.",
+    reasonNoHits: "No sufficiently relevant provisions were retrieved.",
+    reasonNoCitations: "The citations did not survive verification.",
+    domainOutOfScope: "out of scope",
     domains: "Domains",
     documents: "Acts",
     languages: "Languages",
@@ -194,8 +204,9 @@ function applyLanguage(lang) {
     btn.classList.toggle("is-active", btn.dataset.lang === lang);
   });
   renderSamples();
-  if (state.lastResponse) {
-    renderAnswer(state.lastResponse);
+  if (state.lastQuestion) {
+    els.question.value = state.lastQuestion;
+    ask(state.lastQuestion, { language: lang, clarifications: state.clarifications });
   }
 }
 
@@ -278,16 +289,19 @@ function renderAnswer(payload) {
     })
     .join("");
 
+  const heading = answer.abstained ? t("abstain") : answer.short_answer;
   els.result.innerHTML = `
     <div class="answer-head">
-      <h2>${escapeHtml(answer.short_answer)}</h2>
-      <span class="badge">${escapeHtml(answer.domain)} · ${escapeHtml(answer.language)}</span>
+      <h2>${escapeHtml(heading)}</h2>
+      <span class="badge">${escapeHtml(humanizeDomain(answer.domain))} · ${escapeHtml(
+        answer.language,
+      )}</span>
     </div>
     ${
       answer.abstained
-        ? `<div class="abstain"><strong>${t("abstain")}</strong><p>${escapeHtml(
-            answer.short_answer,
-          )}</p><p class="meta">${escapeHtml(answer.abstention_reason || "")}</p></div>`
+        ? `<div class="abstain"><p>${escapeHtml(answer.short_answer)}</p><p class="meta">${escapeHtml(
+            humanizeReason(answer.abstention_reason),
+          )}</p></div>`
         : ""
     }
     ${
@@ -314,13 +328,7 @@ function renderAnswer(payload) {
             .join("")}</ul></section>`
         : ""
     }
-    ${
-      (answer.not_covered || []).length
-        ? `<section class="section"><h3>${t("notCovered")}</h3><ul>${answer.not_covered
-            .map((item) => `<li>${escapeHtml(item)}</li>`)
-            .join("")}</ul></section>`
-        : ""
-    }
+    ${answer.abstained ? "" : renderNotCovered(answer.not_covered || [])}
     ${renderTrace(payload, trace)}
     <p class="disclaimer">${escapeHtml(answer.disclaimer)} ${escapeHtml(
       answer.ai_transparency_notice,
@@ -429,20 +437,20 @@ function renderTrace(payload, trace) {
   return `<details class="section">
     <summary><strong>${t("pipeline")}</strong></summary>
     <div class="trace-grid">
-      <div><strong>${t("language")}</strong><div>${escapeHtml(trace.language)}</div></div>
-      <div><strong>${t("domain")}</strong><div>${escapeHtml(trace.domain)}</div></div>
-      <div><strong>${t("original")}</strong><div>${escapeHtml(
+      <div><strong>${t("language")}</strong><span>${escapeHtml(trace.language)}</span></div>
+      <div><strong>${t("domain")}</strong><span>${escapeHtml(trace.domain)}</span></div>
+      <div><strong>${t("original")}</strong><span>${escapeHtml(
         trace.original_query || payload.question,
-      )}</div></div>
-      <div><strong>${t("rewritten")}</strong><div>${escapeHtml(trace.rewritten_query)}</div></div>
-      <div><strong>${t("mode")}</strong><div>${escapeHtml(trace.retrieval_mode)}</div></div>
-      <div><strong>${t("generator")}</strong><div>${escapeHtml(trace.generator_mode)}</div></div>
-      <div><strong>${t("retrieved")}</strong><div>${escapeHtml(
+      )}</span></div>
+      <div><strong>${t("rewritten")}</strong><span>${escapeHtml(trace.rewritten_query)}</span></div>
+      <div><strong>${t("mode")}</strong><span>${escapeHtml(trace.retrieval_mode)}</span></div>
+      <div><strong>${t("generator")}</strong><span>${escapeHtml(trace.generator_mode)}</span></div>
+      <div><strong>${t("retrieved")}</strong><span>${escapeHtml(
         String(trace.retrieved_citation_count),
-      )}</div></div>
-      <div><strong>${t("verified")}</strong><div>${escapeHtml(
+      )}</span></div>
+      <div><strong>${t("verified")}</strong><span>${escapeHtml(
         String(trace.verified_citation_count),
-      )}</div></div>
+      )}</span></div>
     </div>
     <p class="meta"><strong>${t("latency")}:</strong> ${latency}</p>
     <button type="button" class="ghost-btn" data-raw-toggle>${t("rawJson")}</button>
@@ -477,7 +485,7 @@ async function openSources() {
         <div class="meta">${escapeHtml(document.jurisdiction)} · ${escapeHtml(
           (document.domains || []).join(", "),
         )} · ${t("languages")}: ${escapeHtml((document.languages || []).join(", "))}</div>
-        <div class="meta">${versions || "—"}</div>
+        <div class="meta">${versions || t("noVersion")}</div>
       </li>`;
     })
     .join("");
@@ -515,6 +523,38 @@ async function openTraces() {
       </li>`,
     )
     .join("")}</ul>`;
+}
+
+function humanizeDomain(domain) {
+  if (domain === "out_of_scope") {
+    return t("domainOutOfScope");
+  }
+  return domain || "";
+}
+
+function humanizeReason(reason) {
+  if (reason === "out_of_scope" || reason === "matched_out_of_scope_terms") {
+    return t("reasonOutOfScope");
+  }
+  if (reason === "no_retrieval_hits") {
+    return t("reasonNoHits");
+  }
+  if (reason === "no_verified_citations" || reason === "no_extractable_claims") {
+    return t("reasonNoCitations");
+  }
+  return reason || "";
+}
+
+function renderNotCovered(items) {
+  const visible = items
+    .map((item) => humanizeReason(item) || item)
+    .filter((item) => item && !/^[a-z0-9_]+$/.test(item));
+  if (!visible.length) {
+    return "";
+  }
+  return `<section class="section"><h3>${t("notCovered")}</h3><ul>${visible
+    .map((item) => `<li>${escapeHtml(item)}</li>`)
+    .join("")}</ul></section>`;
 }
 
 function escapeHtml(value) {

@@ -31,6 +31,9 @@ def test_static_assets_are_served(client: TestClient) -> None:
     assert "Can I return the goods?" in js.text
     assert "Как да си сменя името?" in js.text
     assert "Sources & versions" in js.text
+    favicon = client.get("/static/favicon.svg")
+    assert favicon.status_code == 200
+    assert "svg" in favicon.headers["content-type"]
 
 
 def test_ui_ask_round_trip_records_trace(client: TestClient) -> None:
