@@ -10,24 +10,52 @@ from rights_rag.retrieval.chunker import expand_to_parent_article
 from rights_rag.retrieval.embeddings import EmbeddingProvider, dense_search
 from rights_rag.retrieval.lexical import BM25Index, detect_language, lexical_tokens
 from rights_rag.retrieval.models import RetrievalChunk, RetrievalMode, SearchHit, SearchQuery
-from rights_rag.retrieval.reranker import RerankerProvider
+from rights_rag.retrieval.reranker import RerankerProvider, query_article_numbers
 
 RRF_K = 60
+# Dense retrieval is stronger on colloquial BG/EN questions; lexical search still
+# contributes article numbers and statutory terms. A modest dense bias keeps
+# BM25 from diluting those matches without ignoring exact legal terms.
+RRF_LEXICAL_WEIGHT = 1.0
+RRF_DENSE_WEIGHT = 1.2
+# Keep a strong fusion prior so a noisy overlap reranker cannot discard dense hits.
+RERANK_PRIOR_WEIGHT = 0.80
+RERANK_MODEL_WEIGHT = 0.20
+ARTICLE_MATCH_BOOST = 0.18
 
 
 def reciprocal_rank_fusion(
     rankings: Sequence[Sequence[str]],
     *,
     k: int = RRF_K,
+    weights: Sequence[float] | None = None,
 ) -> list[tuple[str, float]]:
     """Fuse ranked id lists with Reciprocal Rank Fusion."""
 
+    if weights is None:
+        resolved_weights = [1.0] * len(rankings)
+    else:
+        if len(weights) != len(rankings):
+            raise ValueError("RRF weights must match the number of rankings")
+        resolved_weights = list(weights)
     scores: dict[str, float] = defaultdict(float)
-    for ranking in rankings:
+    for ranking, weight in zip(rankings, resolved_weights, strict=True):
         for rank, chunk_id in enumerate(ranking, start=1):
-            scores[chunk_id] += 1.0 / (k + rank)
+            scores[chunk_id] += weight / (k + rank)
     fused = sorted(scores.items(), key=lambda item: item[1], reverse=True)
     return fused
+
+
+def minmax_normalize(values: Sequence[float]) -> list[float]:
+    """Scale scores into 0..1; a constant list becomes all ones."""
+
+    if not values:
+        return []
+    low = min(values)
+    high = max(values)
+    if high - low <= 1e-12:
+        return [1.0] * len(values)
+    return [(value - low) / (high - low) for value in values]
 
 
 def chunk_matches_filters(chunk: RetrievalChunk, query: SearchQuery) -> bool:
@@ -98,19 +126,36 @@ class HybridRetriever:
                 [
                     [chunk_id for chunk_id, _ in lexical_ranked],
                     [chunk_id for chunk_id, _ in dense_ranked],
-                ]
+                ],
+                weights=(RRF_LEXICAL_WEIGHT, RRF_DENSE_WEIGHT),
             )
 
         rerank_scores: dict[str, float] = {}
         if mode == "hybrid_rrf_rerank" and fused:
             top_ids = [chunk_id for chunk_id, _ in fused[:candidate_k]]
+            prior_scores = [score for _chunk_id, score in fused[:candidate_k]]
             passages = [self._passage(self.by_id[chunk_id]) for chunk_id in top_ids]
-            ranked = self.reranker.rerank(query.text, passages)
-            fused = []
-            for index, score in ranked:
-                chunk_id = top_ids[index]
-                rerank_scores[chunk_id] = score
-                fused.append((chunk_id, score))
+            model_scores = self.reranker.score(query.text, passages)
+            prior_norm = minmax_normalize(prior_scores)
+            model_norm = minmax_normalize(model_scores)
+            wanted_articles = query_article_numbers(query.text)
+            blended: list[tuple[str, float]] = []
+            for index, chunk_id in enumerate(top_ids):
+                chunk = self.by_id[chunk_id]
+                article_boost = (
+                    ARTICLE_MATCH_BOOST
+                    if wanted_articles and chunk.article in wanted_articles
+                    else 0.0
+                )
+                score = (
+                    RERANK_PRIOR_WEIGHT * prior_norm[index]
+                    + RERANK_MODEL_WEIGHT * model_norm[index]
+                    + article_boost
+                )
+                rerank_scores[chunk_id] = float(model_scores[index])
+                blended.append((chunk_id, score))
+            blended.sort(key=lambda item: item[1], reverse=True)
+            fused = blended
 
         hits: list[SearchHit] = []
         for rank, (chunk_id, score) in enumerate(fused[: query.top_k], start=1):

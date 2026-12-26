@@ -66,6 +66,16 @@ def test_rrf_prefers_items_ranked_high_in_both_lists() -> None:
     assert ids.index("a") < ids.index("d")
 
 
+def test_weighted_rrf_can_prefer_the_denser_ranking() -> None:
+    fused = reciprocal_rank_fusion(
+        [["lex-only", "shared"], ["dense-only", "shared"]],
+        k=60,
+        weights=(0.5, 1.5),
+    )
+    ids = [item[0] for item in fused]
+    assert ids.index("dense-only") < ids.index("lex-only")
+
+
 def test_hash_embeddings_are_deterministic_and_1024d() -> None:
     encoder = HashEmbeddingProvider()
     left = encoder.embed_query("платен годишен отпуск")
@@ -141,3 +151,31 @@ def test_offline_reranker_prefers_overlapping_passage() -> None:
         ],
     )
     assert ranked[0][0] == 1
+
+
+def test_offline_reranker_boosts_explicit_article_numbers() -> None:
+    reranker = LexicalOverlapReranker()
+    ranked = reranker.rerank(
+        "What does Article 17 of the GDPR say?",
+        [
+            "Article 16 GDPR. The data subject has the right to rectification.",
+            "Article 17 GDPR. The data subject has the right to erasure.",
+        ],
+    )
+    assert ranked[0][0] == 1
+
+
+def test_hybrid_rerank_keeps_parent_expansion_and_article_hits() -> None:
+    retriever = _retriever()
+    hits = retriever.search(
+        SearchQuery(
+            text="Искам да ми изтрият личните данни",
+            language="bg",
+            top_k=3,
+            mode="hybrid_rrf_rerank",
+        )
+    )
+    assert hits
+    assert hits[0].chunk.article == "17"
+    assert hits[0].rerank_score is not None
+    assert hits[0].parent_text is not None
