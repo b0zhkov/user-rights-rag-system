@@ -54,6 +54,15 @@ const I18N = {
     error: "Заявката не успя. Опитайте отново.",
     deadline: "Срок",
     consequence: "Ако срокът бъде пропуснат",
+    newConversation: "Нов разговор",
+    conversation: "Разговор",
+    you: "Вие",
+    assistant: "Асистент",
+    numericChecked: "Проверени числови твърдения",
+    numericDropped: "Премахнати неподкрепени числа",
+    historyTurns: "Използвани ходове от разговора",
+    contextualized: "Контекстуализиран въпрос",
+    reasonNumeric: "Числовите твърдения не съвпаднаха с цитираните текстове.",
   },
   en: {
     skip: "Skip to the question",
@@ -110,6 +119,15 @@ const I18N = {
     error: "The request failed. Please try again.",
     deadline: "Deadline",
     consequence: "If the deadline is missed",
+    newConversation: "New conversation",
+    conversation: "Conversation",
+    you: "You",
+    assistant: "Assistant",
+    numericChecked: "Numeric claims checked",
+    numericDropped: "Unsupported numbers dropped",
+    historyTurns: "Conversation turns used",
+    contextualized: "Contextualized query",
+    reasonNumeric: "Numeric claims did not match the cited texts.",
   },
 };
 
@@ -167,11 +185,15 @@ const OPTION_VALUES = {
   },
 };
 
+const MAX_HISTORY_TURNS = 6;
+const MAX_TURN_CHARS = 800;
+
 const state = {
   lang: "bg",
   lastQuestion: "",
   lastResponse: null,
   clarifications: {},
+  history: [],
 };
 
 const els = {
@@ -185,6 +207,8 @@ const els = {
   tracesDrawer: document.getElementById("traces-drawer"),
   sourcesBody: document.getElementById("sources-body"),
   tracesBody: document.getElementById("traces-body"),
+  thread: document.getElementById("thread"),
+  resetConversation: document.getElementById("reset-conversation"),
 };
 
 function t(key) {
@@ -204,10 +228,66 @@ function applyLanguage(lang) {
     btn.classList.toggle("is-active", btn.dataset.lang === lang);
   });
   renderSamples();
+  renderThread();
   if (state.lastQuestion) {
     els.question.value = state.lastQuestion;
-    ask(state.lastQuestion, { language: lang, clarifications: state.clarifications });
+    ask(state.lastQuestion, {
+      language: lang,
+      clarifications: state.clarifications,
+      keepHistory: true,
+      replay: true,
+    });
   }
+}
+
+function boundTurnText(text) {
+  return String(text || "")
+    .trim()
+    .slice(0, MAX_TURN_CHARS);
+}
+
+function pushTurn(role, text) {
+  const cleaned = boundTurnText(text);
+  if (!cleaned) {
+    return;
+  }
+  state.history.push({ role, text: cleaned });
+  if (state.history.length > MAX_HISTORY_TURNS) {
+    state.history = state.history.slice(-MAX_HISTORY_TURNS);
+  }
+  renderThread();
+}
+
+function renderThread() {
+  if (!els.thread) {
+    return;
+  }
+  if (!state.history.length) {
+    els.thread.hidden = true;
+    els.thread.innerHTML = "";
+    return;
+  }
+  els.thread.hidden = false;
+  els.thread.innerHTML = `<h3>${t("conversation")}</h3>${state.history
+    .map((turn) => {
+      const label = turn.role === "assistant" ? t("assistant") : t("you");
+      return `<div class="thread-turn ${escapeHtml(turn.role)}"><strong>${escapeHtml(
+        label,
+      )}</strong><div>${escapeHtml(turn.text)}</div></div>`;
+    })
+    .join("")}`;
+}
+
+function resetConversation() {
+  state.history = [];
+  state.lastQuestion = "";
+  state.lastResponse = null;
+  state.clarifications = {};
+  els.question.value = "";
+  els.result.hidden = true;
+  els.result.innerHTML = "";
+  renderThread();
+  setStatus("", false);
 }
 
 function renderSamples() {
@@ -218,8 +298,8 @@ function renderSamples() {
     button.className = "sample-btn";
     button.innerHTML = `<small>${escapeHtml(sample.tag)}</small>${escapeHtml(sample.question)}`;
     button.addEventListener("click", () => {
+      resetConversation();
       els.question.value = sample.question;
-      state.clarifications = {};
       ask(sample.question);
     });
     els.samples.appendChild(button);
@@ -239,14 +319,16 @@ async function ask(question, extra = {}) {
   state.lastQuestion = trimmed;
   els.askBtn.disabled = true;
   setStatus(t("asking"), true);
+  const history = extra.keepHistory === false ? [] : state.history.slice(-MAX_HISTORY_TURNS);
   try {
     const response = await fetch("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         question: trimmed,
-        language: extra.language || undefined,
+        language: extra.language || state.lang || undefined,
         clarifications: extra.clarifications || state.clarifications,
+        conversation_history: history,
         force_extractive: false,
       }),
     });
@@ -255,7 +337,17 @@ async function ask(question, extra = {}) {
     }
     const payload = await response.json();
     state.lastResponse = payload;
+    if (!extra.replay) {
+      pushTurn("user", trimmed);
+      const assistantText =
+        (payload.clarifying && payload.clarifying[0] && payload.clarifying[0].question) ||
+        payload.answer.short_answer;
+      pushTurn("assistant", assistantText);
+    }
     renderAnswer(payload);
+    if (!extra.replay) {
+      els.question.value = "";
+    }
   } catch (error) {
     setStatus(t("error"), true);
     return;
@@ -338,18 +430,17 @@ function renderAnswer(payload) {
   els.result.querySelectorAll("[data-followup]").forEach((button) => {
     button.addEventListener("click", () => {
       els.question.value = button.dataset.followup;
-      state.clarifications = {};
-      ask(button.dataset.followup);
+      ask(button.dataset.followup, { keepHistory: true });
     });
   });
   els.result.querySelectorAll("[data-clarify-id]").forEach((button) => {
     button.addEventListener("click", () => {
       const id = button.dataset.clarifyId;
       const value = button.dataset.clarifyValue;
+      const label = button.textContent.trim();
       state.clarifications = { ...state.clarifications, [id]: value };
-      const refined = `${state.lastQuestion} (${button.textContent.trim()})`;
-      els.question.value = refined;
-      ask(state.lastQuestion, { clarifications: state.clarifications });
+      els.question.value = label;
+      ask(label, { clarifications: state.clarifications, keepHistory: true });
     });
   });
   const rawToggle = els.result.querySelector("[data-raw-toggle]");
@@ -422,9 +513,9 @@ function renderChips(title, items, kind) {
           item,
         )}</button>`;
       }
-      return `<button type="button" class="chip" data-followup="${escapeHtml(
-        `${state.lastQuestion} ${item}`,
-      )}">${escapeHtml(item)}</button>`;
+      return `<button type="button" class="chip" data-followup="${escapeHtml(item)}">${escapeHtml(
+        item,
+      )}</button>`;
     })
     .join("");
   return `<section class="section"><h3>${title}</h3><div class="chip-row">${chips}</div></section>`;
@@ -450,6 +541,18 @@ function renderTrace(payload, trace) {
       )}</span></div>
       <div><strong>${t("verified")}</strong><span>${escapeHtml(
         String(trace.verified_citation_count),
+      )}</span></div>
+      <div><strong>${t("numericChecked")}</strong><span>${escapeHtml(
+        String(trace.numeric_claims_checked ?? 0),
+      )}</span></div>
+      <div><strong>${t("numericDropped")}</strong><span>${escapeHtml(
+        String(trace.numeric_mismatches_dropped ?? 0),
+      )}</span></div>
+      <div><strong>${t("historyTurns")}</strong><span>${escapeHtml(
+        String(trace.history_turns_used ?? 0),
+      )}</span></div>
+      <div><strong>${t("contextualized")}</strong><span>${escapeHtml(
+        trace.contextualized_query || payload.question,
       )}</span></div>
     </div>
     <p class="meta"><strong>${t("latency")}:</strong> ${latency}</p>
@@ -542,6 +645,9 @@ function humanizeReason(reason) {
   if (reason === "no_verified_citations" || reason === "no_extractable_claims") {
     return t("reasonNoCitations");
   }
+  if (reason === "unsupported_numeric_claims") {
+    return t("reasonNumeric");
+  }
   return reason || "";
 }
 
@@ -570,9 +676,9 @@ document.querySelectorAll(".lang-btn").forEach((button) => {
 });
 els.form.addEventListener("submit", (event) => {
   event.preventDefault();
-  state.clarifications = {};
-  ask(els.question.value);
+  ask(els.question.value, { keepHistory: true });
 });
+els.resetConversation.addEventListener("click", resetConversation);
 document.getElementById("open-sources").addEventListener("click", openSources);
 document.getElementById("close-sources").addEventListener("click", () => {
   els.sourcesDrawer.hidden = true;

@@ -27,6 +27,7 @@ def ask(request: AskRequest) -> AskResponse:
         language=request.language,
         domain=request.domain,
         clarifications=request.clarifications,
+        conversation_history=request.conversation_history,
     )
     query_ms = _elapsed_ms(query_started)
 
@@ -79,6 +80,11 @@ def ask(request: AskRequest) -> AskResponse:
             retrieved_citation_count=verified.retrieved_citation_count,
             verified_citation_count=verified.verified_citation_count,
             fabricated_removed=verified.fabricated_removed,
+            numeric_claims_checked=verified.numeric_claims_checked,
+            numeric_mismatches_found=verified.numeric_mismatches_found,
+            numeric_mismatches_dropped=verified.numeric_mismatches_dropped,
+            history_turns_used=analysis.history_turns_used,
+            contextualized_query=analysis.contextualized_query,
             latency_ms={
                 "query": query_ms,
                 "retrieval": retrieval_ms,

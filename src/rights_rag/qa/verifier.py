@@ -9,6 +9,12 @@ from collections.abc import Sequence
 from pydantic import BaseModel, Field
 
 from rights_rag.qa.generator import build_abstention_answer
+from rights_rag.qa.numeric import (
+    NumericMismatch,
+    NumericVerification,
+    collect_supported_keys,
+    extract_numeric_claims,
+)
 from rights_rag.qa.query_pipeline import QueryAnalysis
 from rights_rag.retrieval.lexical import tokenize
 from rights_rag.retrieval.models import SearchHit
@@ -35,6 +41,10 @@ class VerificationResult(BaseModel):
     retrieved_citation_count: int = 0
     verified_citation_count: int = 0
     fabricated_removed: int = 0
+    numeric_claims_checked: int = 0
+    numeric_mismatches_found: int = 0
+    numeric_mismatches_dropped: int = 0
+    numeric_mismatches: list[NumericMismatch] = Field(default_factory=list)
     abstained: bool = False
     abstention_reason: str | None = None
 
@@ -202,6 +212,92 @@ def _keep_grounded_obligations(
     return kept, checks
 
 
+def _hit_source_text(hit: SearchHit) -> str:
+    return " ".join(
+        part
+        for part in (
+            hit.matched_text,
+            hit.parent_text,
+            hit.chunk.text,
+            hit.chunk.parent_article_text,
+        )
+        if part
+    )
+
+
+def _citation_support_texts(citations: Sequence[Citation], hits: Sequence[SearchHit]) -> list[str]:
+    texts: list[str] = []
+    for citation in citations:
+        match = find_supporting_hit(citation, hits)
+        if match is not None:
+            texts.append(_hit_source_text(match))
+    return texts
+
+
+def _retrieved_support_texts(hits: Sequence[SearchHit]) -> list[str]:
+    return [_hit_source_text(hit) for hit in hits]
+
+
+def _item_claim_text(item: RightsStatement | ObligationDeadline) -> str:
+    parts = [item.text]
+    deadline = getattr(item, "deadline", None)
+    consequence = getattr(item, "consequence_if_missed", None)
+    if deadline:
+        parts.append(str(deadline))
+    if consequence:
+        parts.append(str(consequence))
+    return " ".join(parts)
+
+
+def verify_numeric_claims(
+    rights: Sequence[RightsStatement],
+    obligations: Sequence[ObligationDeadline],
+    hits: Sequence[SearchHit],
+) -> tuple[list[RightsStatement], list[ObligationDeadline], NumericVerification]:
+    """Drop rights/obligations whose numeric claims are not in cited or retrieved parents."""
+
+    retrieved_keys = collect_supported_keys(_retrieved_support_texts(hits))
+    kept_rights: list[RightsStatement] = []
+    kept_obligations: list[ObligationDeadline] = []
+    report = NumericVerification()
+
+    def _check_item(
+        item: RightsStatement | ObligationDeadline,
+        *,
+        item_kind: str,
+    ) -> bool:
+        cited_keys = collect_supported_keys(_citation_support_texts(item.citations, hits))
+        supported = cited_keys | retrieved_keys
+        claims = extract_numeric_claims(_item_claim_text(item))
+        report.claims_checked += len(claims)
+        unsupported = [claim for claim in claims if claim.key not in supported]
+        if not unsupported:
+            return True
+        report.mismatches_found += len(unsupported)
+        for claim in unsupported:
+            report.mismatches.append(
+                NumericMismatch(
+                    claim=claim.raw,
+                    canonical=claim.canonical(),
+                    item_kind=item_kind,
+                    item_text=item.text,
+                )
+            )
+        return False
+
+    for item in rights:
+        if _check_item(item, item_kind="right"):
+            kept_rights.append(item)
+        else:
+            report.mismatches_dropped += 1
+    for item in obligations:
+        if _check_item(item, item_kind="obligation"):
+            kept_obligations.append(item)
+        else:
+            report.mismatches_dropped += 1
+    return kept_rights, kept_obligations, report
+
+
 def retrieval_below_threshold(
     hits: Sequence[SearchHit],
     *,
@@ -251,13 +347,18 @@ def verify_answer(
     obligations, obligation_checks = _keep_grounded_obligations(
         answer.obligations_and_deadlines, hits
     )
+    rights, obligations, numeric = verify_numeric_claims(rights, obligations, hits)
     citations, citation_checks = _filter_citations(answer.citations, hits)
     checks = [*right_checks, *obligation_checks, *citation_checks]
     fabricated = sum(1 for check in checks if not check.verified)
 
-    verified_pool = citations or [
+    surviving_citations = [
         citation for item in [*rights, *obligations] for citation in item.citations
     ]
+    if numeric.mismatches_dropped:
+        verified_pool = surviving_citations
+    else:
+        verified_pool = citations or surviving_citations
     # Deduplicate the rebuilt citation list from surviving claims.
     rebuilt: list[Citation] = []
     seen: set[tuple[str, str, str | None, str]] = set()
@@ -275,20 +376,33 @@ def verify_answer(
             retrieved_citation_count=retrieved_count,
             verified_citation_count=len(rebuilt),
             fabricated_removed=fabricated,
+            numeric_claims_checked=numeric.claims_checked,
+            numeric_mismatches_found=numeric.mismatches_found,
+            numeric_mismatches_dropped=numeric.mismatches_dropped,
+            numeric_mismatches=numeric.mismatches,
             abstained=True,
             abstention_reason=answer.abstention_reason or "generator_abstained",
         )
 
     if not rebuilt or (not rights and not obligations):
-        abstained = build_abstention_answer(analysis, reason="no_verified_citations")
+        reason = (
+            "unsupported_numeric_claims"
+            if numeric.mismatches_dropped and not rights and not obligations
+            else "no_verified_citations"
+        )
+        abstained = build_abstention_answer(analysis, reason=reason)
         return VerificationResult(
             answer=abstained,
             checks=checks,
             retrieved_citation_count=retrieved_count,
             verified_citation_count=0,
             fabricated_removed=fabricated,
+            numeric_claims_checked=numeric.claims_checked,
+            numeric_mismatches_found=numeric.mismatches_found,
+            numeric_mismatches_dropped=numeric.mismatches_dropped,
+            numeric_mismatches=numeric.mismatches,
             abstained=True,
-            abstention_reason="no_verified_citations",
+            abstention_reason=reason,
         )
 
     verified_answer = answer.model_copy(
@@ -308,5 +422,9 @@ def verify_answer(
         retrieved_citation_count=retrieved_count,
         verified_citation_count=len(rebuilt),
         fabricated_removed=fabricated,
+        numeric_claims_checked=numeric.claims_checked,
+        numeric_mismatches_found=numeric.mismatches_found,
+        numeric_mismatches_dropped=numeric.mismatches_dropped,
+        numeric_mismatches=numeric.mismatches,
         abstained=False,
     )

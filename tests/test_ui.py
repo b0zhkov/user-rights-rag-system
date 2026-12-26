@@ -31,6 +31,12 @@ def test_static_assets_are_served(client: TestClient) -> None:
     assert "Can I return the goods?" in js.text
     assert "Как да си сменя името?" in js.text
     assert "Sources & versions" in js.text
+    assert "conversation_history" in js.text
+    assert "New conversation" in js.text
+    assert "Нов разговор" in js.text
+    home = client.get("/")
+    assert "reset-conversation" in home.text
+    assert 'id="thread"' in home.text
     favicon = client.get("/static/favicon.svg")
     assert favicon.status_code == 200
     assert "svg" in favicon.headers["content-type"]
