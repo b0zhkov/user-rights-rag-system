@@ -34,7 +34,7 @@ from rights_rag.schemas.answer import (
 DEADLINE_RE = re.compile(
     r"(\d+\s*(?:дни|ден|месеца|месец|часа|час|години|година|"
     r"days?|months?|hours?|years?)|"
-    r"(?:две|two)\s+(?:години|years)|"
+    r"(?:две|two|един|една|one)\s+(?:години|година|years?|месеца|месец|months?)|"
     r"(?:14|twelve|12)\s*(?:дни|days|месеца|months))",
     re.IGNORECASE,
 )
@@ -52,6 +52,9 @@ OBLIGATION_MARKERS = (
     "не по-късно",
     "without undue delay",
     "предизвест",
+    "в срок",
+    "shall provide",
+    "предоставя",
 )
 RIGHT_MARKERS = (
     "има право",
