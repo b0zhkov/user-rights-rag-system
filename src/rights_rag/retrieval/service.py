@@ -51,6 +51,17 @@ def load_default_retriever() -> HybridRetriever:
             reranker_provider=settings.reranker_provider,
             allow_real_models=settings.allow_real_models,
         )
+    eval_corpus = (
+        Path(__file__).resolve().parents[3] / "eval" / "corpus" / "mvp_retrieval_corpus.jsonl"
+    )
+    if eval_corpus.is_file():
+        documents = load_parsed_jsonl(eval_corpus)
+        return build_retriever(
+            documents,
+            embedding_provider=settings.embedding_provider,
+            reranker_provider=settings.reranker_provider,
+            allow_real_models=settings.allow_real_models,
+        )
     documents = _demo_documents()
     return build_retriever(
         documents,

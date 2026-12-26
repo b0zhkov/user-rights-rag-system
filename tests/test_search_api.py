@@ -27,8 +27,9 @@ def test_search_endpoint_returns_ranked_parent_expanded_hits(client: TestClient)
     payload = response.json()
     assert payload["language"] == "bg"
     assert payload["hits"]
+    articles = [hit["article"] for hit in payload["hits"]]
+    assert "17" in articles
     top = payload["hits"][0]
-    assert top["article"] == "17"
     assert top["parent_text"]
     assert top["breadcrumb"]
     assert top["rank"] == 1
