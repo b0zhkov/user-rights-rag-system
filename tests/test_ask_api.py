@@ -38,6 +38,8 @@ def test_ask_endpoint_returns_verified_structured_answer(client: TestClient) -> 
     assert "numeric_claims_checked" in trace
     assert "numeric_mismatches_dropped" in trace
     assert trace["history_turns_used"] == 0
+    assert answer["national_references"]
+    assert trace["national_reference_count"] == len(answer["national_references"])
 
 
 def test_ask_endpoint_asks_clarifying_question_when_channel_missing(client: TestClient) -> None:
