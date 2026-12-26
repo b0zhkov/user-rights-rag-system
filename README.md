@@ -1,5 +1,9 @@
 # Rights & Obligations of Bulgarian and EU Citizens
 
+[![CI](https://github.com/b0zhkov/user-rights-rag-system/actions/workflows/ci.yml/badge.svg)](https://github.com/b0zhkov/user-rights-rag-system/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 A bilingual (Bulgarian + English) retrieval-augmented assistant for everyday legal questions. Ask in ordinary language — “My washing machine broke after 14 months, what can I do?” — and the system returns **rights**, **obligations and deadlines**, **verified citations** (act, article, paragraph/алинея, version), next steps, and an explicit abstention when the loaded texts are not enough.
 
 This repository is a portfolio demo of a production-shaped legal RAG pipeline: official-source ingestion, structure-aware retrieval, grounded generation with citation checks, a bilingual UI, privacy-safe traces, and a version-freshness helper.
@@ -26,6 +30,22 @@ This project treats that gap as a first-class requirement:
 If retrieval, reranking, or citation checks cannot support the claim, the system abstains and points to the competent authority.
 
 The demo UI also shows a standing **EU AI Act Article 50** notice (you are talking to an AI system) and a **GDPR** reminder not to enter personal data.
+
+## Demo screenshots
+
+The zero-key local demo (`rights-rag serve`) renders structured bilingual answers, a short conversation thread, and privacy-safe pipeline metadata.
+
+![Bulgarian grounded answer for an online 14-day withdrawal, with rights, obligations, verified citations, and the Bulgarian law and competent-authority panel](docs/images/demo-bg-answer.png)
+
+*Bulgarian grounded answer: short answer, rights, obligations and deadlines, verified citations, and the **Българско законодателство и компетентен орган** panel.*
+
+![English multi-turn conversation in which a clarifying question is resolved by a follow-up answer](docs/images/demo-en-multiturn.png)
+
+*English multi-turn thread: “Can I return the goods?” asks for the purchase channel, then “I bought it online 10 days ago.” produces a grounded withdrawal answer.*
+
+![Pipeline trace inspector with per-stage latency and the Sources and Versions drawer showing verified act versions](docs/images/demo-trace-inspector.png)
+
+*Pipeline trace inspector and Sources & Versions drawer: privacy-safe stage timings, citation counts, and the official act versions used by the demo.*
 
 ## Architecture
 
@@ -270,6 +290,15 @@ python eval/benchmark_live.py --profile offline
 rights-rag check-updates --offline
 ```
 
+Live PostgreSQL 16 + `pgvector` checks run only when `DATABASE_URL` is set. Offline `pytest` skips them:
+
+```bash
+docker compose up -d db
+export DATABASE_URL=postgresql+psycopg://rights:change-me@localhost:5432/rights_rag
+alembic upgrade head
+pytest -m postgres
+```
+
 ## What didn't work / real-world challenges
 
 **EUR-Lex WAF challenge.** On 26 December 2026, consolidated EUR-Lex HTML URLs returned HTTP 202 with an empty body and `x-amzn-waf-action: challenge`. The ingestion path therefore uses the Publications Office CELLAR REST API, with Formex → XHTML → HTML fallback.
@@ -302,7 +331,8 @@ data/sources/            Codified MVP domains, verified sources, CELLAR snapshot
 data/cross_references.json  Verified EU article ↔ Bulgarian statute and authority mapping
 eval/                    Golden retrieval/generation questions, offline corpus, live benchmark
 docs/deployment.md       Render, Fly.io, Hugging Face Spaces, and Compose instructions
-tests/                   Offline unit tests and parser fixtures
+docs/images/             Bilingual demo UI screenshots
+tests/                   Offline unit tests, parser fixtures, and optional pgvector integration tests
 ```
 
 ## Answer contract
@@ -332,7 +362,7 @@ A grounded answer without citations is rejected by the schema. An abstention can
 | **Hardening step 1** | Claim-level numeric/deadline checks and multi-turn conversation context |
 | **Hardening step 2** | Retrieval tuning, 100+ BG/EN golden eval, adversarial cases, CI regression gates |
 | **Hardening step 3** | EU ↔ Bulgarian transposition mapping, national citations, and enforcement authorities |
-| **Hardening step 4** (this change) | Real-model benchmark harness with latency/cost telemetry, plus public demo deployment packaging |
+| **Hardening step 4** | Real-model benchmark harness with latency/cost telemetry, plus public demo deployment packaging |
 
 ## Legal notice
 
@@ -340,4 +370,4 @@ This software provides general legal information from cited official texts. It i
 
 ## License
 
-MIT. See repository metadata in `pyproject.toml`.
+MIT. See [`LICENSE`](LICENSE).

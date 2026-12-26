@@ -122,7 +122,10 @@ class Provision(Base):
 
     version: Mapped[DocumentVersion] = relationship(back_populates="provisions")
     parent: Mapped[Provision | None] = relationship(remote_side="Provision.id")
-    chunks: Mapped[list[Chunk]] = relationship(back_populates="provision")
+    chunks: Mapped[list[Chunk]] = relationship(
+        back_populates="provision",
+        foreign_keys="Chunk.provision_id",
+    )
 
 
 class ProvisionReference(Base):

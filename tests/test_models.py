@@ -1,6 +1,7 @@
 """Offline checks that the ORM schema matches the Phase 0 design."""
 
 from pgvector.sqlalchemy import Vector
+from sqlalchemy.orm import configure_mappers
 
 from rights_rag.constants import EMBEDDING_DIMENSIONS
 from rights_rag.db.models import Chunk, Document, DocumentVersion, Provision, ProvisionReference
@@ -26,3 +27,9 @@ def test_chunk_has_fts_metadata() -> None:
     assert "fts_metadata" in columns
     assert "text_for_lexical" in columns
     assert "text_for_embedding" in columns
+
+
+def test_provision_chunks_relationship_uses_provision_id() -> None:
+    configure_mappers()
+    foreign_keys = {column.key for column in Provision.chunks.property._calculated_foreign_keys}
+    assert foreign_keys == {"provision_id"}
