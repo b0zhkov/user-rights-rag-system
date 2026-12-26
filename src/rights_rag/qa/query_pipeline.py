@@ -1,0 +1,618 @@
+"""Everyday-user query analysis: language, domain, rewrite, and clarification."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Mapping, Sequence
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from rights_rag.constants import MVP_DOMAIN_IDS, DomainId, LanguageCode
+from rights_rag.retrieval.lexical import detect_language
+
+DomainGuess = DomainId | Literal["out_of_scope"]
+
+_WS_RE = re.compile(r"\s+")
+_EXPLICIT_BG_RE = re.compile(
+    r"(?:чл\.?|член)\s*(\d+[а-яa-z]?)",
+    re.IGNORECASE,
+)
+_EXPLICIT_EN_RE = re.compile(r"\b(?:article|art\.?)\s*(\d+[a-z]?)", re.IGNORECASE)
+_PARAGRAPH_RE = re.compile(
+    r"(?:ал\.?|алинея|параграф|para(?:graph)?\.?)\s*(\d+)",
+    re.IGNORECASE,
+)
+
+OUT_OF_SCOPE_TERMS: tuple[str, ...] = (
+    "наказателн",
+    "престъплен",
+    "убийство",
+    "кражба",
+    "затвор",
+    "прокуратур",
+    "данък",
+    "данъц",
+    "ддс",
+    "данъчна",
+    "развод",
+    "издръжка",
+    "родителски права",
+    "смяна на име",
+    "сменя името",
+    "имиграц",
+    "виза",
+    "американск",
+    "калифорн",
+    "criminal",
+    "murder",
+    "theft",
+    "prison",
+    "prosecutor",
+    "tax advice",
+    "income tax",
+    "vat return",
+    "divorce",
+    "alimony",
+    "child custody",
+    "change my name",
+    "immigration",
+    "us law",
+    "u.s. law",
+    "united states law",
+    "california law",
+    "american law",
+)
+
+DOMAIN_TERMS: dict[DomainId, tuple[str, ...]] = {
+    "consumer": (
+        "потребител",
+        "стока",
+        "стоки",
+        "магазин",
+        "търговец",
+        "онлайн",
+        "покупк",
+        "рекламац",
+        "ззп",
+        "върна",
+        "връщан",
+        "отказ от договор",
+        "гаранц",
+        "пералн",
+        "слушалк",
+        "несъответств",
+        "ремонт",
+        "замян",
+        "consumer",
+        "goods",
+        "shop",
+        "store",
+        "trader",
+        "seller",
+        "online purchase",
+        "refund",
+        "withdraw",
+        "return the",
+        "warranty",
+        "washing machine",
+        "headphones",
+        "lack of conformity",
+        "repair",
+        "replacement",
+    ),
+    "air_passenger": (
+        "полет",
+        "самолет",
+        "авиокомпан",
+        "летищ",
+        "качене",
+        "борд",
+        "закъсн",
+        "отмен",
+        "превозвач",
+        "flight",
+        "airline",
+        "airport",
+        "boarding",
+        "cancelled",
+        "canceled",
+        "delayed",
+        "delay",
+        "denied boarding",
+        "air carrier",
+        "compensation for a cancelled",
+    ),
+    "personal_data": (
+        "лични данни",
+        "личните данни",
+        "gdpr",
+        "орзд",
+        "съгласие",
+        "изтри",
+        "маркетинг",
+        "администратор",
+        "субект на данни",
+        "personal data",
+        "my data",
+        "consent",
+        "erasure",
+        "delete my",
+        "right to be forgotten",
+        "marketing email",
+        "data controller",
+        "access to the data",
+    ),
+    "labour": (
+        "отпуск",
+        "работодател",
+        "шеф",
+        "предизвест",
+        "уволн",
+        "напусн",
+        "трудов",
+        "заплат",
+        "обезщетение за неизползван",
+        "leave",
+        "employer",
+        "boss",
+        "resign",
+        "notice period",
+        "dismiss",
+        "fired",
+        "labour",
+        "labor",
+        "annual leave",
+        "unused leave",
+        "labour code",
+    ),
+}
+
+REWRITE_RULES: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        ("върна", "връщан", "откажа", "отказ", "return", "withdraw", "cancel the order"),
+        (
+            "право на отказ",
+            "договор от разстояние",
+            "14 дни",
+            "right of withdrawal",
+            "distance contract",
+        ),
+    ),
+    (
+        ("счупи", "развали", "дефект", "не работи", "broke", "broken", "defect", "faulty"),
+        (
+            "несъответствие на стоката",
+            "ремонт",
+            "замяна",
+            "lack of conformity",
+            "repair or replacement",
+        ),
+    ),
+    (
+        ("не върна парите", "refund", "has not refunded", "не ми върна"),
+        ("възстановяване на плащания", "задължения на търговеца", "reimburse"),
+    ),
+    (
+        ("отмениха", "отменен", "cancelled", "canceled", "cancellation"),
+        ("отмяна на полет", "обезщетение", "помощ", "cancellation of a flight"),
+    ),
+    (
+        ("закъсня", "закъснение", "delayed", "delay"),
+        ("закъснение на полет", "право на обслужване", "flight delay", "assistance"),
+    ),
+    (
+        ("не ме качиха", "отказан достъп", "denied boarding", "not let me board"),
+        ("отказан достъп до борда", "denied boarding", "compensation"),
+    ),
+    (
+        ("изтри", "изтрият", "delete", "erasure", "forgotten"),
+        ("право на изтриване", "лични данни", "right to erasure", "GDPR Article 17"),
+    ),
+    (
+        ("копие от данните", "copy of the data", "access to", "какви данни"),
+        ("право на достъп", "right of access", "GDPR Article 15"),
+    ),
+    (
+        ("маркетинг", "marketing", "имейл", "email"),
+        ("право на възражение", "директен маркетинг", "right to object"),
+    ),
+    (
+        ("коригир", "грешни", "correct", "rectif"),
+        ("право на коригиране", "right to rectification"),
+    ),
+    (
+        ("съгласие", "consent"),
+        ("оттегляне на съгласие", "условия за съгласие", "withdraw consent"),
+    ),
+    (
+        ("отпуск", "leave", "ваканц"),
+        ("платен годишен отпуск", "paid annual leave", "обезщетение за неизползван отпуск"),
+    ),
+    (
+        ("предизвест", "напусна", "resign", "notice"),
+        ("предизвестие", "прекратяване на трудовия договор", "notice of termination"),
+    ),
+    (
+        ("шеф", "шефа", "boss", "работодател", "employer"),
+        ("работодател", "трудово правоотношение", "employer"),
+    ),
+)
+
+CONSUMER_RETURN_TRIGGERS = (
+    "върна",
+    "връщан",
+    "отказ",
+    "return",
+    "withdraw",
+    "send back",
+    "cancel the purchase",
+    "cancel an online",
+)
+CONSUMER_CHANNEL_FACTS = (
+    "онлайн",
+    "online",
+    "от разстояние",
+    "distance",
+    "магазин",
+    "shop",
+    "store",
+    "in-store",
+    "in store",
+    "physical",
+    "търговския обект",
+    "на място",
+)
+AIR_TRIGGERS = (
+    "полет",
+    "flight",
+    "закъсн",
+    "delay",
+    "отмен",
+    "cancel",
+    "обезщет",
+    "compensation",
+    "denied boarding",
+    "не ме качиха",
+)
+AIR_SCOPE_FACTS = (
+    " в ес",
+    " eu",
+    "eu ",
+    "общност",
+    "community",
+    "извън",
+    "non-eu",
+    "non eu",
+    "third country",
+    "европейск",
+    "european",
+    "софия",
+    "sofia",
+    "българия",
+    "bulgaria",
+    "вътрешен",
+    "intra-eu",
+    "within the eu",
+)
+LABOUR_DISMISSAL_TRIGGERS = (
+    "уволн",
+    "съкрати",
+    "прекратиха",
+    "fired",
+    "dismiss",
+    "terminated",
+    "laid off",
+)
+LABOUR_DISMISSAL_FACTS = (
+    "по мое желание",
+    "напуснах",
+    "взаимно",
+    "предизвест",
+    "disciplinary",
+    "resignation",
+    "notice",
+    "mutual",
+    "със съгласие",
+)
+
+ACT_HINTS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("ззп", "consumer protection"), "bg-zzp"),
+    (("ззлд", "personal data protection act"), "bg-zzld"),
+    (("кодекс на труда", "labour code", "labor code"), "bg-labour-code"),
+    (("gdpr", "2016/679", "орзд"), "eu-reg-gdpr"),
+    (("261/2004",), "eu-reg-261-2004"),
+    (("2011/83",), "eu-dir-2011-83"),
+    (("2019/771",), "eu-dir-2019-771"),
+)
+
+SLUG_DOMAINS: dict[str, DomainId] = {
+    "bg-zzp": "consumer",
+    "eu-dir-2011-83": "consumer",
+    "eu-dir-2019-771": "consumer",
+    "eu-reg-261-2004": "air_passenger",
+    "eu-reg-gdpr": "personal_data",
+    "bg-zzld": "personal_data",
+    "bg-labour-code": "labour",
+}
+
+
+class ExplicitCitation(BaseModel):
+    article: str
+    paragraph: str | None = None
+    document_slug: str | None = None
+    raw: str
+
+
+class ClarifyingQuestion(BaseModel):
+    id: str
+    question: str
+    options: list[str] = Field(default_factory=list)
+
+
+class QueryAnalysis(BaseModel):
+    """Normalised everyday question ready for retrieval and generation."""
+
+    original_question: str
+    normalized_question: str
+    language: LanguageCode
+    domain: DomainGuess
+    domain_scores: dict[str, float] = Field(default_factory=dict)
+    rewritten_query: str
+    statutory_terms: list[str] = Field(default_factory=list)
+    clarifying_questions: list[ClarifyingQuestion] = Field(default_factory=list)
+    explicit_citations: list[ExplicitCitation] = Field(default_factory=list)
+    out_of_scope_reason: str | None = None
+    needs_clarification: bool = False
+
+    @property
+    def clarifying_prompts(self) -> list[str]:
+        return [item.question for item in self.clarifying_questions]
+
+
+def normalize_question(text: str) -> str:
+    cleaned = unicodedata.normalize("NFC", text).replace("\u00a0", " ")
+    cleaned = cleaned.replace("ё", "е").replace("Ё", "Е")
+    cleaned = cleaned.replace("неще", "не ще").replace("Неще", "Не ще")
+    return _WS_RE.sub(" ", cleaned).strip()
+
+
+def _contains_any(haystack: str, needles: Sequence[str]) -> bool:
+    return any(needle in haystack for needle in needles)
+
+
+def _score_terms(haystack: str, terms: Sequence[str]) -> float:
+    score = 0.0
+    for term in terms:
+        if term in haystack:
+            score += 1.0 + min(len(term), 24) / 24.0
+    return score
+
+
+def classify_domain(
+    question: str,
+    *,
+    forced_domain: DomainId | None = None,
+) -> tuple[DomainGuess, dict[str, float], str | None]:
+    if forced_domain:
+        return forced_domain, {forced_domain: 1.0}, None
+
+    haystack = normalize_question(question).casefold()
+    scores = {domain: _score_terms(haystack, DOMAIN_TERMS[domain]) for domain in MVP_DOMAIN_IDS}
+    out_score = _score_terms(haystack, OUT_OF_SCOPE_TERMS)
+    scores["out_of_scope"] = out_score
+
+    best_domain = max(MVP_DOMAIN_IDS, key=lambda domain: scores[domain])
+    best_score = scores[best_domain]
+    if out_score > 0 and out_score >= best_score:
+        return "out_of_scope", scores, "matched_out_of_scope_terms"
+    if best_score <= 0:
+        for citation in extract_explicit_citations(question):
+            if citation.document_slug and citation.document_slug in SLUG_DOMAINS:
+                inferred = SLUG_DOMAINS[citation.document_slug]
+                scores[inferred] = 1.0
+                return inferred, scores, None
+        return "out_of_scope", scores, "no_mvp_domain_match"
+    return best_domain, scores, None
+
+
+def rewrite_query(
+    question: str,
+    *,
+    language: LanguageCode,
+    domain: DomainGuess,
+) -> tuple[str, list[str]]:
+    """Expand colloquial phrasing into statutory search terms, keeping the original question."""
+
+    haystack = normalize_question(question).casefold()
+    terms: list[str] = []
+    if domain != "out_of_scope":
+        for triggers, expansions in REWRITE_RULES:
+            if _contains_any(haystack, triggers):
+                terms.extend(expansions)
+        if language == "bg":
+            terms.append("права задължения срок")
+        else:
+            terms.append("rights obligations deadline")
+    unique_terms = list(dict.fromkeys(term for term in terms if term.casefold() not in haystack))
+    rewritten = question.strip()
+    if unique_terms:
+        rewritten = f"{question.strip()} {' '.join(unique_terms)}"
+    return rewritten, unique_terms
+
+
+def extract_explicit_citations(question: str) -> list[ExplicitCitation]:
+    found: list[ExplicitCitation] = []
+    haystack = question
+    slug = None
+    folded = question.casefold()
+    for hints, document_slug in ACT_HINTS:
+        if _contains_any(folded, hints):
+            slug = document_slug
+            break
+    matches = [
+        *_EXPLICIT_BG_RE.finditer(haystack),
+        *_EXPLICIT_EN_RE.finditer(haystack),
+    ]
+    for match in matches:
+        window = haystack[match.end() : match.end() + 24]
+        paragraph_match = _PARAGRAPH_RE.search(window)
+        found.append(
+            ExplicitCitation(
+                article=match.group(1),
+                paragraph=paragraph_match.group(1) if paragraph_match else None,
+                document_slug=slug,
+                raw=match.group(0),
+            )
+        )
+    unique: list[ExplicitCitation] = []
+    seen: set[tuple[str, str | None, str | None]] = set()
+    for item in found:
+        key = (item.article, item.paragraph, item.document_slug)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(item)
+    return unique
+
+
+def detect_clarifying_questions(
+    question: str,
+    *,
+    language: LanguageCode,
+    domain: DomainGuess,
+    clarifications: Mapping[str, str] | None = None,
+) -> list[ClarifyingQuestion]:
+    if domain == "out_of_scope":
+        return []
+    provided = {key: value for key, value in (clarifications or {}).items() if value}
+    haystack = normalize_question(question).casefold()
+    questions: list[ClarifyingQuestion] = []
+
+    consumer_needs_channel = (
+        domain == "consumer"
+        and _contains_any(haystack, CONSUMER_RETURN_TRIGGERS)
+        and "purchase_channel" not in provided
+        and not _contains_any(haystack, CONSUMER_CHANNEL_FACTS)
+    )
+    if consumer_needs_channel:
+        if language == "bg":
+            questions.append(
+                ClarifyingQuestion(
+                    id="purchase_channel",
+                    question="Купихте ли стоката онлайн (от разстояние) или в магазин?",
+                    options=["онлайн / от разстояние", "в магазин"],
+                )
+            )
+        else:
+            questions.append(
+                ClarifyingQuestion(
+                    id="purchase_channel",
+                    question=(
+                        "Did you buy the goods online (distance contract) or in a physical shop?"
+                    ),
+                    options=["online / distance", "physical shop"],
+                )
+            )
+
+    air_needs_scope = (
+        domain == "air_passenger"
+        and _contains_any(haystack, AIR_TRIGGERS)
+        and "eu_scope" not in provided
+        and not _contains_any(haystack, AIR_SCOPE_FACTS)
+    )
+    if air_needs_scope:
+        if language == "bg":
+            questions.append(
+                ClarifyingQuestion(
+                    id="eu_scope",
+                    question=(
+                        "Полетът беше ли в рамките на ЕС или с превозвач от ЕС, "
+                        "или извън ЕС с превозвач извън ЕС?"
+                    ),
+                    options=["в рамките на ЕС / превозвач от ЕС", "извън ЕС"],
+                )
+            )
+        else:
+            questions.append(
+                ClarifyingQuestion(
+                    id="eu_scope",
+                    question=(
+                        "Was the flight within the EU or operated by an EU carrier, "
+                        "or outside the EU on a non-EU carrier?"
+                    ),
+                    options=["EU flight or EU carrier", "outside the EU"],
+                )
+            )
+
+    labour_needs_type = (
+        domain == "labour"
+        and _contains_any(haystack, LABOUR_DISMISSAL_TRIGGERS)
+        and "termination_type" not in provided
+        and not _contains_any(haystack, LABOUR_DISMISSAL_FACTS)
+    )
+    if labour_needs_type:
+        if language == "bg":
+            questions.append(
+                ClarifyingQuestion(
+                    id="termination_type",
+                    question=(
+                        "Как беше прекратен договорът — по ваше желание, "
+                        "от работодателя или по взаимно съгласие?"
+                    ),
+                    options=["по мое желание", "от работодателя", "по взаимно съгласие"],
+                )
+            )
+        else:
+            questions.append(
+                ClarifyingQuestion(
+                    id="termination_type",
+                    question=(
+                        "How did the contract end — by your resignation, "
+                        "by the employer, or by mutual agreement?"
+                    ),
+                    options=["resignation", "employer dismissal", "mutual agreement"],
+                )
+            )
+
+    return questions[:2]
+
+
+def analyze_query(
+    question: str,
+    *,
+    language: LanguageCode | None = None,
+    domain: DomainId | None = None,
+    clarifications: Mapping[str, str] | None = None,
+) -> QueryAnalysis:
+    original = question.strip()
+    if not original:
+        raise ValueError("question must not be blank")
+    normalized = normalize_question(original)
+    detected_language = language or detect_language(normalized)
+    guessed_domain, scores, reason = classify_domain(normalized, forced_domain=domain)
+    rewritten, terms = rewrite_query(normalized, language=detected_language, domain=guessed_domain)
+    clarifying = detect_clarifying_questions(
+        normalized,
+        language=detected_language,
+        domain=guessed_domain,
+        clarifications=clarifications,
+    )
+    if clarifications:
+        extra = " ".join(str(value) for value in clarifications.values() if value)
+        if extra:
+            rewritten = f"{rewritten} {extra}"
+    return QueryAnalysis(
+        original_question=original,
+        normalized_question=normalized,
+        language=detected_language,
+        domain=guessed_domain,
+        domain_scores=scores,
+        rewritten_query=rewritten,
+        statutory_terms=terms,
+        clarifying_questions=clarifying,
+        explicit_citations=extract_explicit_citations(normalized),
+        out_of_scope_reason=reason,
+        needs_clarification=bool(clarifying),
+    )
